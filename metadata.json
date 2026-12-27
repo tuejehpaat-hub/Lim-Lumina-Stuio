@@ -1,0 +1,6 @@
+{
+  "name": "Lim Lumina Studio — Studio Album Foto Online & Undangan Digital",
+  "description": "Studio album foto kolase online 22 halaman (60 foto) dengan 20 template eksklusif, ekspor PDF, Database Cloud, musik pengiring, dan undangan digital.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

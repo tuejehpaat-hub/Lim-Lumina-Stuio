@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Helpers ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'tuejehpaat@gmail.com'
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidBoundedTextList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 240));
+    }
+
+    function isValidAlbumCreate(data) {
+      return data.keys().hasAll([
+          'code', 'clientName', 'title', 'category', 'eventDate',
+          'templateId', 'orientation', 'globalFitMode', 'backdropStyle', 'trackId',
+          'photoCount', 'pageTitles', 'pageCaptions', 'hasPin', 'pinHash',
+          'ownerId', 'ownerName', 'isShared', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'clientName', 'title', 'category', 'eventDate',
+          'templateId', 'orientation', 'globalFitMode', 'backdropStyle', 'trackId',
+          'photoCount', 'pageTitles', 'pageCaptions', 'hasPin', 'pinHash',
+          'ownerId', 'ownerName', 'isShared', 'createdAt', 'updatedAt'
+        ])
+        && isValidAlbumFields(data)
+        && data.ownerId == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAlbumFields(data) {
+      return data.code is string && data.code.size() >= 2 && data.code.size() <= 32 && data.code.matches('^[A-Za-z0-9\\-_]+$')
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.category is string && data.category in ['Wedding', 'Prewedding', 'Keluarga', 'Wisuda', 'Travel', 'Lainnya']
+        && isValidOptionalString(data.eventDate, 40)
+        && data.templateId is string && data.templateId.size() >= 1 && data.templateId.size() <= 64 && data.templateId.matches('^[a-z0-9\\-]+$')
+        && data.orientation is string && data.orientation in ['portrait', 'landscape']
+        && data.globalFitMode is string && data.globalFitMode in ['adaptive', 'contain', 'cover']
+        && data.backdropStyle is string && data.backdropStyle in ['paper', 'blur']
+        && isValidOptionalString(data.trackId, 64)
+        && data.photoCount is int && data.photoCount >= 0 && data.photoCount <= 60
+        && isValidBoundedTextList(data.pageTitles, 22)
+        && isValidBoundedTextList(data.pageCaptions, 22)
+        && data.hasPin is bool
+        && isValidOptionalString(data.pinHash, 128)
+        && isValidId(data.ownerId)
+        && isValidOptionalString(data.ownerName, 80)
+        && data.isShared is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidOptionalString(data.displayName, 80)
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    // ---------- /albums/{albumId} ----------
+    match /albums/{albumId} {
+      allow get: if isSignedIn()
+        && isValidId(albumId)
+        && (resource == null || existing().isShared == true || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (existing().isShared == true || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(albumId)
+        && isValidAlbumCreate(incoming());
+
+      allow update: if isVerifiedUser()
+        && isValidId(albumId)
+        && isValidAlbumFields(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'clientName', 'title', 'category', 'eventDate',
+          'templateId', 'orientation', 'globalFitMode', 'backdropStyle', 'trackId',
+          'photoCount', 'pageTitles', 'pageCaptions', 'hasPin', 'pinHash',
+          'ownerName', 'isShared', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(albumId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- /users/{userId}/private/{docId} ----------
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && docId == 'profile' && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && docId == 'profile'
+        && isOwner(userId)
+        && isValidPrivateProfile(incoming(), userId);
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && docId == 'profile'
+        && isOwner(userId)
+        && isValidPrivateProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && docId == 'profile' && (isOwner(userId) || isAdmin());
+    }
+
+    // ---------- /admins/{adminId} ----------
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (adminId == request.auth.uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,164 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import type { CentralAlbumRecord, RawAlbumSyncPayload } from './cloudAlbums';
+
+export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
+export type DriveAuthMessage = {
+  type: 'LUMINA_DRIVE_AUTH';
+  accessToken: string;
+  expiresAt: number;
+  userEmail: string;
+};
+
+export type DriveDisconnectMessage = {
+  type: 'LUMINA_DRIVE_DISCONNECT';
+};
+
+export type CloudLoadAlbumMessage = {
+  type: 'LUMINA_CLOUD_LOAD_ALBUM';
+  album: CentralAlbumRecord;
+};
+
+export type CloudSaveResultMessage = {
+  type: 'LUMINA_CLOUD_SAVE_RESULT';
+  ok: boolean;
+  albumId: string;
+  error?: string;
+};
+
+export type CloudStatusMessage = {
+  type: 'LUMINA_CLOUD_STATUS';
+  connected: boolean;
+  userEmail: string;
+  isAdmin: boolean;
+  albumCount: number;
+};
+
+export type CloudAlbumsMessage = {
+  type: 'LUMINA_CLOUD_ALBUMS';
+  albums: CentralAlbumRecord[];
+};
+
+export type DriveReadyMessage = {
+  type: 'LUMINA_DRIVE_READY';
+};
+
+export type DriveUnauthorizedMessage = {
+  type: 'LUMINA_DRIVE_UNAUTHORIZED';
+};
+
+export type DriveRequestSignInMessage = {
+  type: 'LUMINA_REQUEST_DRIVE_SIGNIN';
+};
+
+export type DriveRequestSignOutMessage = {
+  type: 'LUMINA_REQUEST_SIGNOUT';
+};
+
+export type CloudReadyMessage = {
+  type: 'LUMINA_CLOUD_READY';
+};
+
+export type CloudSaveAlbumMessage = {
+  type: 'LUMINA_CLOUD_SAVE_ALBUM';
+  payload: RawAlbumSyncPayload;
+};
+
+export type CloudOpenDrawerMessage = {
+  type: 'LUMINA_CLOUD_OPEN_DRAWER';
+};
+
+export type ParentToIframeMessage =
+  | DriveAuthMessage
+  | DriveDisconnectMessage
+  | CloudLoadAlbumMessage
+  | CloudSaveResultMessage
+  | CloudStatusMessage
+  | CloudAlbumsMessage;
+
+export type IframeToParentMessage =
+  | DriveReadyMessage
+  | DriveUnauthorizedMessage
+  | DriveRequestSignInMessage
+  | DriveRequestSignOutMessage
+  | CloudReadyMessage
+  | CloudSaveAlbumMessage
+  | CloudOpenDrawerMessage;
+
+export function isTrustedOrigin(messageOrigin: string, expectedOrigin: string): boolean {
+  if (!messageOrigin || !expectedOrigin) {
+    return false;
+  }
+  return messageOrigin === expectedOrigin;
+}
+
+export function isTokenFresh(
+  accessToken: string | null | undefined,
+  expiresAt: number | null | undefined,
+  nowMs: number = Date.now(),
+  skewMs: number = 30_000
+): boolean {
+  if (typeof accessToken !== 'string' || accessToken.trim().length === 0) {
+    return false;
+  }
+  if (typeof expiresAt !== 'number' || !Number.isFinite(expiresAt)) {
+    return false;
+  }
+  return nowMs + skewMs < expiresAt;
+}
+
+export function isValidDriveAuthMessage(payload: unknown): payload is DriveAuthMessage {
+  if (!payload || typeof payload !== 'object') {
+    return false;
+  }
+  const msg = payload as Record<string, unknown>;
+  return (
+    msg.type === 'LUMINA_DRIVE_AUTH' &&
+    typeof msg.accessToken === 'string' &&
+    msg.accessToken.trim().length > 0 &&
+    typeof msg.expiresAt === 'number' &&
+    Number.isFinite(msg.expiresAt) &&
+    msg.expiresAt > 0 &&
+    typeof msg.userEmail === 'string'
+  );
+}
+
+export function isIframeToParentMessage(payload: unknown): payload is IframeToParentMessage {
+  if (!payload || typeof payload !== 'object') {
+    return false;
+  }
+  const msg = payload as Record<string, unknown>;
+  const t = msg.type;
+  if (t === 'LUMINA_CLOUD_SAVE_ALBUM') {
+    return Boolean(
+      msg.payload &&
+        typeof msg.payload === 'object' &&
+        typeof (msg.payload as Record<string, unknown>).id === 'string'
+    );
+  }
+  return (
+    t === 'LUMINA_DRIVE_READY' ||
+    t === 'LUMINA_DRIVE_UNAUTHORIZED' ||
+    t === 'LUMINA_REQUEST_DRIVE_SIGNIN' ||
+    t === 'LUMINA_REQUEST_SIGNOUT' ||
+    t === 'LUMINA_CLOUD_READY' ||
+    t === 'LUMINA_CLOUD_OPEN_DRAWER'
+  );
+}
+
+export function buildDriveAuthMessage(
+  accessToken: string,
+  expiresAt: number,
+  userEmail: string
+): DriveAuthMessage {
+  return {
+    type: 'LUMINA_DRIVE_AUTH',
+    accessToken,
+    expiresAt,
+    userEmail,
+  };
+}

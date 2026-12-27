@@ -1,0 +1,184 @@
+{
+  "entities": {
+    "Album": {
+      "title": "Album",
+      "description": "Shared centralized Lumina Kolase album metadata, layout configuration, and 22-page text captions stored in Firestore (media blobs remain local or exported as .lumina.json/PDF).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9\\-_]+$",
+          "description": "Short unique-style client reference code (e.g. LK-4821)."
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Client display name for album lookup."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Album title shown on the cover and catalog."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Wedding", "Prewedding", "Keluarga", "Wisuda", "Travel", "Lainnya"],
+          "maxLength": 40
+        },
+        "eventDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "templateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "orientation": {
+          "type": "string",
+          "enum": ["portrait", "landscape"],
+          "maxLength": 16
+        },
+        "globalFitMode": {
+          "type": "string",
+          "enum": ["adaptive", "contain", "cover"],
+          "maxLength": 16
+        },
+        "backdropStyle": {
+          "type": "string",
+          "enum": ["paper", "blur"],
+          "maxLength": 16
+        },
+        "trackId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "photoCount": {
+          "type": "integer",
+          "description": "Number of populated photo slots (0..60)."
+        },
+        "pageTitles": {
+          "type": "array",
+          "description": "Bounded list of up to 22 page titles."
+        },
+        "pageCaptions": {
+          "type": "array",
+          "description": "Bounded list of up to 22 page captions."
+        },
+        "hasPin": {
+          "type": "boolean"
+        },
+        "pinHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "isShared": {
+          "type": "boolean",
+          "description": "When true, visible in the centralized shared album catalog."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "code",
+        "clientName",
+        "title",
+        "category",
+        "eventDate",
+        "templateId",
+        "orientation",
+        "globalFitMode",
+        "backdropStyle",
+        "trackId",
+        "photoCount",
+        "pageTitles",
+        "pageCaptions",
+        "hasPin",
+        "pinHash",
+        "ownerId",
+        "ownerName",
+        "isShared",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Isolated PII record for an authenticated user (never readable by other non-admin users).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server/Console-managed admin role marker document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/albums/{albumId}": {
+      "schema": { "$ref": "#/entities/Album" },
+      "description": "Centralized shared album catalog accessible to all authenticated Lumina Kolase users; edits/deletes restricted to album owner or verified admin."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Private user PII isolated strictly to the owning user or verified admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role allowlist managed only in Firebase Console; client writes are denied."
+    }
+  }
+}
