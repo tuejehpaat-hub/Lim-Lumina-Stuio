@@ -244,40 +244,29 @@
       <nav class="hidden md:flex items-center gap-1 bg-white/80 p-1 rounded-2xl border border-studio-line shadow-sm">
         <button data-nav="search" type="button" class="nav-tab px-4 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap shrink-0">Beranda</button>
         <button data-nav="editor" type="button" class="nav-tab px-4 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap shrink-0">Editor</button>
-        <button data-nav="preview" type="button" class="nav-tab px-4 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap shrink-0">Putar</button>
       </nav>
 
       <!-- Aksi Kanan -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <!-- Switcher Orientasi -->
-        <div class="hidden xl:flex items-center bg-white border border-studio-line rounded-xl p-0.5 text-[11px] font-semibold">
-          <button data-orient="portrait" type="button" class="orient-btn px-2.5 py-1 rounded-lg transition">Potret</button>
-          <button data-orient="landscape" type="button" class="orient-btn px-2.5 py-1 rounded-lg transition">Lanskap</button>
-        </div>
-
         <!-- Status Drive Mini -->
         <button id="headerDriveBtn" type="button" title="Pengaturan Folder Google Drive" class="hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl bg-white border border-studio-line hover:border-studio-accent text-xs font-semibold text-studio-ink transition">
           <span id="headerDriveDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
           <span id="headerDriveLabel">Drive</span>
         </button>
 
-        <!-- Tombol Musik Mini -->
-        <button id="headerMusicBtn" type="button" title="Putar / Jeda Musik" class="h-9 px-2.5 rounded-xl bg-white border border-studio-line hover:border-studio-accent flex items-center gap-1.5 text-xs font-semibold text-studio-ink transition">
+        <!-- Tombol Musik Mini (hanya muncul saat mengedit album) -->
+        <button id="headerMusicBtn" type="button" title="Putar / Jeda Musik" class="hidden h-9 px-2.5 rounded-xl bg-white border border-studio-line hover:border-studio-accent items-center gap-1.5 text-xs font-semibold text-studio-ink transition">
           <span id="headerEq" class="flex items-end gap-[2px] h-4 text-studio-accent">
             <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
           </span>
           <span class="hidden sm:inline" id="headerMusicLabel">Musik</span>
         </button>
 
-        <!-- Simpan & Bagikan -->
-        <button id="headerSaveBtn" type="button" class="h-9 px-3 rounded-xl bg-studio-ink text-white hover:bg-black text-xs font-semibold transition shadow-sm flex items-center gap-1">
+        <!-- Simpan (hanya muncul saat mengedit album) -->
+        <button id="headerSaveBtn" type="button" class="hidden h-9 px-3 rounded-xl bg-studio-ink text-white hover:bg-black text-xs font-semibold transition shadow-sm items-center gap-1">
           <span id="headerSaveDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 hidden"></span>
           <span class="hidden sm:inline">Simpan</span>
           <span class="sm:hidden">💾</span>
-        </button>
-        <button id="headerShareBtn" type="button" class="h-9 px-3 rounded-xl bg-studio-accent text-white hover:bg-studio-accentDark text-xs font-semibold transition shadow-sm">
-          <span class="hidden sm:inline">Bagikan</span>
-          <span class="sm:hidden">↗</span>
         </button>
       </div>
     </div>
@@ -666,15 +655,12 @@
        NAVIGASI BAWAH PONSEL
        ========================================================= -->
   <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-studio-line safe-pb">
-    <div class="grid grid-cols-3 px-2 pt-1">
+    <div class="grid grid-cols-2 px-2 pt-1">
       <button data-nav="search" type="button" class="mnav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold transition">
         <span class="text-base leading-none mb-1">⌕</span><span>Beranda</span>
       </button>
       <button data-nav="editor" type="button" class="mnav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold transition">
         <span class="text-base leading-none mb-1">✎</span><span>Editor</span>
-      </button>
-      <button data-nav="preview" type="button" class="mnav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold transition">
-        <span class="text-base leading-none mb-1">▣</span><span>Putar</span>
       </button>
     </div>
   </nav>
@@ -4310,6 +4296,13 @@
           const sec = $('#view' + v.charAt(0).toUpperCase() + v.slice(1));
           if (sec) sec.classList.toggle('hidden', v !== target);
         });
+        const isEditing = target === 'editor';
+        ['#headerMusicBtn', '#headerSaveBtn'].forEach((sel) => {
+          const el = $(sel);
+          if (!el) return;
+          el.classList.toggle('hidden', !isEditing);
+          el.classList.toggle('flex', isEditing);
+        });
         $$('.nav-tab').forEach((btn) => {
           const act = btn.dataset.nav === target;
           btn.className = 'nav-tab px-4 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap shrink-0 ' +
@@ -5259,7 +5252,6 @@
         on('#btnPreviewMusic', 'click', toggleMusic);
         on('#headerDriveBtn', 'click', openGdriveModal);
         on('#headerSaveBtn', 'click', openSaveModal);
-        on('#headerShareBtn', 'click', openShareModal);
 
         on('#btnOpenStorageModal', 'click', openStorageModal);
         on('#btnSearchStorageBtn', 'click', openStorageModal);
