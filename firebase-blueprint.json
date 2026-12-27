@@ -2,7 +2,7 @@
   "entities": {
     "Album": {
       "title": "Album",
-      "description": "Shared centralized Lumina Kolase album metadata, layout configuration, and 22-page text captions stored in Firestore (media blobs remain local or exported as .lumina.json/PDF).",
+      "description": "Shared centralized Lim Lumina Studio album metadata, layout configuration, 22-page text captions, slideshow interval, and audio metadata stored in Firestore.",
       "type": "object",
       "properties": {
         "code": {
@@ -10,7 +10,7 @@
           "minLength": 2,
           "maxLength": 32,
           "pattern": "^[A-Za-z0-9\\-_]+$",
-          "description": "Short unique-style client reference code (e.g. LK-4821)."
+          "description": "Short unique-style client reference code (e.g. LA-2026-4821)."
         },
         "clientName": {
           "type": "string",
@@ -58,6 +58,26 @@
           "type": "string",
           "maxLength": 64
         },
+        "slideIntervalSec": {
+          "type": "integer",
+          "description": "Slideshow auto-advance interval in seconds (3..10)."
+        },
+        "hasCustomAudio": {
+          "type": "boolean",
+          "description": "True when a custom uploaded audio file is stored in audioChunks subcollection."
+        },
+        "audioName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "audioMime": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "audioChunkCount": {
+          "type": "integer",
+          "description": "Number of base64 chunks stored in audioChunks (0..30)."
+        },
         "photoCount": {
           "type": "integer",
           "description": "Number of populated photo slots (0..60)."
@@ -89,7 +109,7 @@
         },
         "isShared": {
           "type": "boolean",
-          "description": "When true, visible in the centralized shared album catalog."
+          "description": "When true, visible in the shared album catalog and accessible via share link/QR."
         },
         "createdAt": {
           "type": "string",
@@ -111,6 +131,11 @@
         "globalFitMode",
         "backdropStyle",
         "trackId",
+        "slideIntervalSec",
+        "hasCustomAudio",
+        "audioName",
+        "audioMime",
+        "audioChunkCount",
         "photoCount",
         "pageTitles",
         "pageCaptions",
@@ -122,6 +147,93 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AlbumPhoto": {
+      "title": "AlbumPhoto",
+      "description": "Compressed JPEG/WebP data URL and exact slot transform for a single photo slot (0..59) in a shared album.",
+      "type": "object",
+      "properties": {
+        "slotIndex": {
+          "type": "integer"
+        },
+        "src": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500000
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "zoom": {
+          "type": "number"
+        },
+        "posX": {
+          "type": "number"
+        },
+        "posY": {
+          "type": "number"
+        },
+        "rotation": {
+          "type": "integer"
+        },
+        "fitModeOverride": {
+          "type": "string",
+          "enum": ["", "adaptive", "contain", "cover"],
+          "maxLength": 16
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slotIndex",
+        "src",
+        "width",
+        "height",
+        "zoom",
+        "posX",
+        "posY",
+        "rotation",
+        "fitModeOverride",
+        "ownerId",
+        "updatedAt"
+      ]
+    },
+    "AlbumAudioChunk": {
+      "title": "AlbumAudioChunk",
+      "description": "Bounded base64 slice of a custom uploaded audio file belonging to a shared album.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer"
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 550000
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["index", "data", "ownerId", "updatedAt"]
     },
     "UserPrivateProfile": {
       "title": "UserPrivateProfile",
@@ -170,7 +282,15 @@
   "firestore": {
     "/albums/{albumId}": {
       "schema": { "$ref": "#/entities/Album" },
-      "description": "Centralized shared album catalog accessible to all authenticated Lumina Kolase users; edits/deletes restricted to album owner or verified admin."
+      "description": "Centralized shared album metadata accessible via direct get for shared QR/link guests and searchable by authenticated users; writes restricted to owner or verified admin."
+    },
+    "/albums/{albumId}/photos/{slotKey}": {
+      "schema": { "$ref": "#/entities/AlbumPhoto" },
+      "description": "Per-slot compressed photos (0..59) synced with the parent album; readable for shared albums, writable only by parent album owner or verified admin."
+    },
+    "/albums/{albumId}/audioChunks/{chunkKey}": {
+      "schema": { "$ref": "#/entities/AlbumAudioChunk" },
+      "description": "Chunked base64 custom uploaded audio (0..29) synced with the parent album; readable for shared albums, writable only by parent album owner or verified admin."
     },
     "/users/{userId}/private/{docId}": {
       "schema": { "$ref": "#/entities/UserPrivateProfile" },

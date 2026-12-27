@@ -3,7 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { CentralAlbumRecord, RawAlbumSyncPayload } from './cloudAlbums';
+import type {
+  CentralAlbumFullRecord,
+  CentralAlbumRecord,
+  RawAlbumSyncPayload,
+} from './cloudAlbums';
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
@@ -20,13 +24,25 @@ export type DriveDisconnectMessage = {
 
 export type CloudLoadAlbumMessage = {
   type: 'LUMINA_CLOUD_LOAD_ALBUM';
-  album: CentralAlbumRecord;
+  album: CentralAlbumFullRecord;
+  targetView?: 'editor' | 'preview';
+  startPlaying?: boolean;
+};
+
+export type CloudFullAlbumResultMessage = {
+  type: 'LUMINA_CLOUD_FULL_ALBUM_RESULT';
+  requestId: string;
+  ok: boolean;
+  album: CentralAlbumFullRecord | null;
+  error?: string;
 };
 
 export type CloudSaveResultMessage = {
   type: 'LUMINA_CLOUD_SAVE_RESULT';
   ok: boolean;
   albumId: string;
+  savedPhotoCount?: number;
+  savedAudio?: boolean;
   error?: string;
 };
 
@@ -68,6 +84,13 @@ export type CloudSaveAlbumMessage = {
   payload: RawAlbumSyncPayload;
 };
 
+export type CloudRequestFullAlbumMessage = {
+  type: 'LUMINA_CLOUD_REQUEST_FULL_ALBUM';
+  requestId: string;
+  albumId: string;
+  albumCode?: string;
+};
+
 export type CloudOpenDrawerMessage = {
   type: 'LUMINA_CLOUD_OPEN_DRAWER';
 };
@@ -76,6 +99,7 @@ export type ParentToIframeMessage =
   | DriveAuthMessage
   | DriveDisconnectMessage
   | CloudLoadAlbumMessage
+  | CloudFullAlbumResultMessage
   | CloudSaveResultMessage
   | CloudStatusMessage
   | CloudAlbumsMessage;
@@ -87,6 +111,7 @@ export type IframeToParentMessage =
   | DriveRequestSignOutMessage
   | CloudReadyMessage
   | CloudSaveAlbumMessage
+  | CloudRequestFullAlbumMessage
   | CloudOpenDrawerMessage;
 
 export function isTrustedOrigin(messageOrigin: string, expectedOrigin: string): boolean {
@@ -139,6 +164,9 @@ export function isIframeToParentMessage(payload: unknown): payload is IframeToPa
         typeof msg.payload === 'object' &&
         typeof (msg.payload as Record<string, unknown>).id === 'string'
     );
+  }
+  if (t === 'LUMINA_CLOUD_REQUEST_FULL_ALBUM') {
+    return typeof msg.requestId === 'string' && typeof msg.albumId === 'string';
   }
   return (
     t === 'LUMINA_DRIVE_READY' ||

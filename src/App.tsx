@@ -26,6 +26,7 @@ import {
 import {
   deleteCentralAlbum,
   listCentralAlbums,
+  loadCentralAlbumFull,
   saveCentralAlbum,
   testConnection,
   upsertPrivateProfile,
@@ -236,15 +237,17 @@ export default function App() {
         return;
       }
       try {
-        const saved = await saveCentralAlbum(payload);
+        const result = await saveCentralAlbum(payload);
         setCloudAlbums((prev) => {
-          const rest = prev.filter((item) => item.id !== saved.id);
-          return [saved, ...rest];
+          const rest = prev.filter((item) => item.id !== result.record.id);
+          return [result.record, ...rest];
         });
         postToIframe({
           type: 'LUMINA_CLOUD_SAVE_RESULT',
           ok: true,
-          albumId: saved.id,
+          albumId: result.record.id,
+          savedPhotoCount: result.savedPhotoCount,
+          savedAudio: result.savedAudio,
         });
       } catch (err) {
         const readable = getReadableError(err);
@@ -260,10 +263,46 @@ export default function App() {
     [cloudUser, postToIframe]
   );
 
+  const handleRequestFullAlbum = useCallback(
+    async (requestId: string, albumId: string, albumCode?: string) => {
+      try {
+        const full = await loadCentralAlbumFull(albumId, albumCode);
+        postToIframe({
+          type: 'LUMINA_CLOUD_FULL_ALBUM_RESULT',
+          requestId,
+          ok: Boolean(full),
+          album: full,
+          error: full ? undefined : 'Album tidak ditemukan di Database Cloud.',
+        });
+      } catch (err) {
+        postToIframe({
+          type: 'LUMINA_CLOUD_FULL_ALBUM_RESULT',
+          requestId,
+          ok: false,
+          album: null,
+          error: getReadableError(err),
+        });
+      }
+    },
+    [postToIframe]
+  );
+
   const handleLoadAlbum = useCallback(
-    (album: CentralAlbumRecord) => {
-      postToIframe({ type: 'LUMINA_CLOUD_LOAD_ALBUM', album });
-      setDrawerOpen(false);
+    async (album: CentralAlbumRecord) => {
+      setCloudLoading(true);
+      setCloudError(null);
+      try {
+        const full = await loadCentralAlbumFull(album.id, album.code);
+        postToIframe({
+          type: 'LUMINA_CLOUD_LOAD_ALBUM',
+          album: full ?? { ...album, photos: [], customAudio: null },
+        });
+        setDrawerOpen(false);
+      } catch (err) {
+        setCloudError(getReadableError(err));
+      } finally {
+        setCloudLoading(false);
+      }
     },
     [postToIframe]
   );
@@ -328,6 +367,12 @@ export default function App() {
         syncStatusToIframe(cloudUser, cloudAlbums);
       } else if (event.data.type === 'LUMINA_CLOUD_SAVE_ALBUM') {
         void handleCloudSave(event.data.payload);
+      } else if (event.data.type === 'LUMINA_CLOUD_REQUEST_FULL_ALBUM') {
+        void handleRequestFullAlbum(
+          event.data.requestId,
+          event.data.albumId,
+          event.data.albumCode
+        );
       } else if (event.data.type === 'LUMINA_CLOUD_OPEN_DRAWER') {
         if (cloudUser?.isAdmin) {
           setDrawerOpen(true);
@@ -343,7 +388,7 @@ export default function App() {
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [cloudUser, cloudAlbums, handleCloudSave, handleSignOut, syncStatusToIframe]);
+  }, [cloudUser, cloudAlbums, handleCloudSave, handleRequestFullAlbum, handleSignOut, syncStatusToIframe]);
 
   const showLoginPage = !isCheckingAuth && !cloudUser && !isGuestInvitation;
 

@@ -27,6 +27,14 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidSlotKey(key) {
+      return key is string && key.matches('^([0-9]|[1-5][0-9])$');
+    }
+
+    function isValidChunkKey(key) {
+      return key is string && key.matches('^([0-9]|[12][0-9])$');
+    }
+
     function isAdmin() {
       return isVerifiedUser() && (
         exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
@@ -36,6 +44,26 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function parentAlbum(albumId) {
+      return get(/databases/$(database)/documents/albums/$(albumId));
+    }
+
+    function canReadParentAlbum(albumId) {
+      return exists(/databases/$(database)/documents/albums/$(albumId)) && (
+        parentAlbum(albumId).data.isShared == true ||
+        (isSignedIn() && (
+          parentAlbum(albumId).data.ownerId == request.auth.uid ||
+          isAdmin()
+        ))
+      );
+    }
+
+    function canWriteParentAlbum(albumId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/albums/$(albumId))
+        && (parentAlbum(albumId).data.ownerId == request.auth.uid || isAdmin());
     }
 
     // ---------- Validation Blueprints ----------
@@ -53,12 +81,14 @@ service cloud.firestore {
       return data.keys().hasAll([
           'code', 'clientName', 'title', 'category', 'eventDate',
           'templateId', 'orientation', 'globalFitMode', 'backdropStyle', 'trackId',
+          'slideIntervalSec', 'hasCustomAudio', 'audioName', 'audioMime', 'audioChunkCount',
           'photoCount', 'pageTitles', 'pageCaptions', 'hasPin', 'pinHash',
           'ownerId', 'ownerName', 'isShared', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'code', 'clientName', 'title', 'category', 'eventDate',
           'templateId', 'orientation', 'globalFitMode', 'backdropStyle', 'trackId',
+          'slideIntervalSec', 'hasCustomAudio', 'audioName', 'audioMime', 'audioChunkCount',
           'photoCount', 'pageTitles', 'pageCaptions', 'hasPin', 'pinHash',
           'ownerId', 'ownerName', 'isShared', 'createdAt', 'updatedAt'
         ])
@@ -79,6 +109,11 @@ service cloud.firestore {
         && data.globalFitMode is string && data.globalFitMode in ['adaptive', 'contain', 'cover']
         && data.backdropStyle is string && data.backdropStyle in ['paper', 'blur']
         && isValidOptionalString(data.trackId, 64)
+        && data.slideIntervalSec is int && data.slideIntervalSec >= 3 && data.slideIntervalSec <= 10
+        && data.hasCustomAudio is bool
+        && isValidOptionalString(data.audioName, 120)
+        && isValidOptionalString(data.audioMime, 64)
+        && data.audioChunkCount is int && data.audioChunkCount >= 0 && data.audioChunkCount <= 30
         && data.photoCount is int && data.photoCount >= 0 && data.photoCount <= 60
         && isValidBoundedTextList(data.pageTitles, 22)
         && isValidBoundedTextList(data.pageCaptions, 22)
@@ -89,6 +124,39 @@ service cloud.firestore {
         && data.isShared is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidAlbumPhoto(data, albumId) {
+      return data.keys().hasAll([
+          'slotIndex', 'src', 'width', 'height', 'zoom', 'posX', 'posY',
+          'rotation', 'fitModeOverride', 'ownerId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slotIndex', 'src', 'width', 'height', 'zoom', 'posX', 'posY',
+          'rotation', 'fitModeOverride', 'ownerId', 'updatedAt'
+        ])
+        && data.slotIndex is int && data.slotIndex >= 0 && data.slotIndex <= 59
+        && data.src is string && data.src.size() >= 10 && data.src.size() <= 500000
+        && data.width is int && data.width >= 1 && data.width <= 8000
+        && data.height is int && data.height >= 1 && data.height <= 8000
+        && data.zoom is number && data.zoom >= 0.5 && data.zoom <= 5
+        && data.posX is number && data.posX >= 0 && data.posX <= 100
+        && data.posY is number && data.posY >= 0 && data.posY <= 100
+        && data.rotation is int && data.rotation in [0, 90, 180, 270]
+        && data.fitModeOverride is string && data.fitModeOverride in ['', 'adaptive', 'contain', 'cover']
+        && isValidId(data.ownerId)
+        && data.ownerId == parentAlbum(albumId).data.ownerId
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidAudioChunk(data, albumId) {
+      return data.keys().hasAll(['index', 'data', 'ownerId', 'updatedAt'])
+        && data.keys().hasOnly(['index', 'data', 'ownerId', 'updatedAt'])
+        && data.index is int && data.index >= 0 && data.index <= 29
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 550000
+        && isValidId(data.ownerId)
+        && data.ownerId == parentAlbum(albumId).data.ownerId
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
     function isValidPrivateProfile(data, userId) {
@@ -102,9 +170,12 @@ service cloud.firestore {
 
     // ---------- /albums/{albumId} ----------
     match /albums/{albumId} {
-      allow get: if isSignedIn()
-        && isValidId(albumId)
-        && (resource == null || existing().isShared == true || existing().ownerId == request.auth.uid || isAdmin());
+      // Allow direct get of shared invitation albums so QR/link guests can view real photos & audio
+      allow get: if isValidId(albumId) && (
+        resource == null
+          ? isSignedIn()
+          : (existing().isShared == true || (isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin())))
+      );
 
       allow list: if isSignedIn()
         && (existing().isShared == true || existing().ownerId == request.auth.uid || isAdmin());
@@ -123,6 +194,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'code', 'clientName', 'title', 'category', 'eventDate',
           'templateId', 'orientation', 'globalFitMode', 'backdropStyle', 'trackId',
+          'slideIntervalSec', 'hasCustomAudio', 'audioName', 'audioMime', 'audioChunkCount',
           'photoCount', 'pageTitles', 'pageCaptions', 'hasPin', 'pinHash',
           'ownerName', 'isShared', 'updatedAt'
         ]);
@@ -130,6 +202,42 @@ service cloud.firestore {
       allow delete: if isVerifiedUser()
         && isValidId(albumId)
         && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // ---------- /albums/{albumId}/photos/{slotKey} ----------
+      match /photos/{slotKey} {
+        allow get: if isValidId(albumId) && isValidSlotKey(slotKey) && canReadParentAlbum(albumId);
+        allow list: if isValidId(albumId) && canReadParentAlbum(albumId);
+        allow create: if isValidId(albumId)
+          && isValidSlotKey(slotKey)
+          && canWriteParentAlbum(albumId)
+          && isValidAlbumPhoto(incoming(), albumId);
+        allow update: if isValidId(albumId)
+          && isValidSlotKey(slotKey)
+          && canWriteParentAlbum(albumId)
+          && isValidAlbumPhoto(incoming(), albumId)
+          && incoming().ownerId == existing().ownerId;
+        allow delete: if isValidId(albumId)
+          && isValidSlotKey(slotKey)
+          && canWriteParentAlbum(albumId);
+      }
+
+      // ---------- /albums/{albumId}/audioChunks/{chunkKey} ----------
+      match /audioChunks/{chunkKey} {
+        allow get: if isValidId(albumId) && isValidChunkKey(chunkKey) && canReadParentAlbum(albumId);
+        allow list: if isValidId(albumId) && canReadParentAlbum(albumId);
+        allow create: if isValidId(albumId)
+          && isValidChunkKey(chunkKey)
+          && canWriteParentAlbum(albumId)
+          && isValidAudioChunk(incoming(), albumId);
+        allow update: if isValidId(albumId)
+          && isValidChunkKey(chunkKey)
+          && canWriteParentAlbum(albumId)
+          && isValidAudioChunk(incoming(), albumId)
+          && incoming().ownerId == existing().ownerId;
+        allow delete: if isValidId(albumId)
+          && isValidChunkKey(chunkKey)
+          && canWriteParentAlbum(albumId);
+      }
     }
 
     // ---------- /users/{userId}/private/{docId} ----------
