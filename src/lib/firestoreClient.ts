@@ -35,6 +35,13 @@ import {
   sanitizePhotoForCloud,
   validateCentralAlbumPayload,
 } from '../utils/cloudAlbums';
+import {
+  buildCentralInvitationDoc,
+  type CentralInvitationRecord,
+  isValidInvitationDocId,
+  type RawInvitationSyncPayload,
+  validateCentralInvitationPayload,
+} from '../utils/cloudInvitations';
 import { auth, db } from './firebaseApp';
 
 export enum OperationType {
@@ -489,6 +496,161 @@ export async function deleteCentralAlbum(albumId: string): Promise<void> {
     });
 
     await deleteDoc(doc(db, 'albums', albumId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+function mapDocToInvitationRecord(
+  id: string,
+  data: Record<string, unknown>
+): CentralInvitationRecord {
+  return {
+    id,
+    code: String(data.code || ''),
+    templateId: String(data.templateId || 'ivory-royal'),
+    category: (data.category as CentralInvitationRecord['category']) || 'Pernikahan',
+    title: String(data.title || 'Undangan Spesial'),
+    coupleNames: String(data.coupleNames || ''),
+    parentsInfo: String(data.parentsInfo || ''),
+    eventDateText: String(data.eventDateText || ''),
+    session1Title: String(data.session1Title || 'Akad / Pemberkatan'),
+    session1Time: String(data.session1Time || ''),
+    session2Title: String(data.session2Title || 'Resepsi'),
+    session2Time: String(data.session2Time || ''),
+    venueName: String(data.venueName || ''),
+    venueAddress: String(data.venueAddress || ''),
+    mapsUrl: String(data.mapsUrl || ''),
+    quoteText: String(data.quoteText || ''),
+    giftBank: String(data.giftBank || ''),
+    giftAccount: String(data.giftAccount || ''),
+    giftHolder: String(data.giftHolder || ''),
+    trackId: String(data.trackId || 'ivory-waltz'),
+    coverDataUrl: String(data.coverDataUrl || ''),
+    ownerId: String(data.ownerId || ''),
+    ownerName: String(data.ownerName || ''),
+    isShared: Boolean(data.isShared),
+    createdAtMs: toMs(data.createdAt),
+    updatedAtMs: toMs(data.updatedAt),
+  };
+}
+
+export async function listCentralInvitations(): Promise<CentralInvitationRecord[]> {
+  if (!auth.currentUser) {
+    return [];
+  }
+  const path = 'invitations';
+  try {
+    const q = query(
+      collection(db, path),
+      where('isShared', '==', true),
+      orderBy('updatedAt', 'desc'),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => mapDocToInvitationRecord(d.id, d.data()));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function loadCentralInvitation(
+  invitationId: string
+): Promise<CentralInvitationRecord | null> {
+  if (!isValidInvitationDocId(invitationId)) {
+    return null;
+  }
+  const path = `invitations/${invitationId}`;
+  try {
+    const snap = await getDoc(doc(db, 'invitations', invitationId));
+    if (!snap.exists()) {
+      return null;
+    }
+    return mapDocToInvitationRecord(snap.id, snap.data());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveCentralInvitation(
+  raw: RawInvitationSyncPayload
+): Promise<CentralInvitationRecord> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Silakan masuk terlebih dahulu.');
+  }
+  if (!isValidInvitationDocId(raw.id)) {
+    throw new Error('ID undangan tidak valid.');
+  }
+  const path = `invitations/${raw.id}`;
+  const ref = doc(db, 'invitations', raw.id);
+  const existingSnap = await getDoc(ref);
+  const existingData = existingSnap.exists() ? existingSnap.data() : null;
+  const effectiveOwnerId = existingData?.ownerId ? String(existingData.ownerId) : user.uid;
+  const ownerName = user.displayName || (user.email ? user.email.split('@')[0] : 'Studio');
+
+  const payload = buildCentralInvitationDoc(raw, effectiveOwnerId, ownerName);
+  const check = validateCentralInvitationPayload(payload);
+  if (!check.ok) {
+    throw new Error(check.error || 'Data undangan tidak valid.');
+  }
+
+  try {
+    if (existingSnap.exists()) {
+      await updateDoc(ref, {
+        code: payload.code,
+        templateId: payload.templateId,
+        category: payload.category,
+        title: payload.title,
+        coupleNames: payload.coupleNames,
+        parentsInfo: payload.parentsInfo,
+        eventDateText: payload.eventDateText,
+        session1Title: payload.session1Title,
+        session1Time: payload.session1Time,
+        session2Title: payload.session2Title,
+        session2Time: payload.session2Time,
+        venueName: payload.venueName,
+        venueAddress: payload.venueAddress,
+        mapsUrl: payload.mapsUrl,
+        quoteText: payload.quoteText,
+        giftBank: payload.giftBank,
+        giftAccount: payload.giftAccount,
+        giftHolder: payload.giftHolder,
+        trackId: payload.trackId,
+        coverDataUrl: payload.coverDataUrl,
+        ownerName: payload.ownerName,
+        isShared: payload.isShared,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    const now = Date.now();
+    return {
+      ...payload,
+      id: raw.id,
+      createdAtMs: existingSnap.exists() ? toMs(existingSnap.data()?.createdAt) : now,
+      updatedAtMs: now,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteCentralInvitation(invitationId: string): Promise<void> {
+  if (!auth.currentUser) {
+    throw new Error('Silakan masuk terlebih dahulu.');
+  }
+  if (!isValidInvitationDocId(invitationId)) {
+    throw new Error('ID undangan tidak valid.');
+  }
+  const path = `invitations/${invitationId}`;
+  try {
+    await deleteDoc(doc(db, 'invitations', invitationId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

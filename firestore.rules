@@ -259,6 +259,89 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(userId) && docId == 'profile' && (isOwner(userId) || isAdmin());
     }
 
+    function isValidInvitationFields(data) {
+      return data.code is string && data.code.size() >= 2 && data.code.size() <= 32 && data.code.matches('^[A-Za-z0-9\\-_]+$')
+        && data.templateId is string && data.templateId.size() >= 1 && data.templateId.size() <= 64 && data.templateId.matches('^[a-z0-9\\-]+$')
+        && data.category is string && data.category in ['Pernikahan', 'Lamaran', 'Khitanan', 'Ulang Tahun', 'Wisuda', 'Syukuran']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.coupleNames is string && data.coupleNames.size() >= 1 && data.coupleNames.size() <= 120
+        && isValidOptionalString(data.parentsInfo, 260)
+        && isValidOptionalString(data.eventDateText, 80)
+        && isValidOptionalString(data.session1Title, 80)
+        && isValidOptionalString(data.session1Time, 80)
+        && isValidOptionalString(data.session2Title, 80)
+        && isValidOptionalString(data.session2Time, 80)
+        && isValidOptionalString(data.venueName, 140)
+        && isValidOptionalString(data.venueAddress, 260)
+        && isValidOptionalString(data.mapsUrl, 400)
+        && isValidOptionalString(data.quoteText, 500)
+        && isValidOptionalString(data.giftBank, 60)
+        && isValidOptionalString(data.giftAccount, 60)
+        && isValidOptionalString(data.giftHolder, 100)
+        && isValidOptionalString(data.trackId, 64)
+        && isValidOptionalString(data.coverDataUrl, 350000)
+        && isValidId(data.ownerId)
+        && isValidOptionalString(data.ownerName, 80)
+        && data.isShared is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvitationCreate(data) {
+      return data.keys().hasAll([
+          'code', 'templateId', 'category', 'title', 'coupleNames', 'parentsInfo',
+          'eventDateText', 'session1Title', 'session1Time', 'session2Title', 'session2Time',
+          'venueName', 'venueAddress', 'mapsUrl', 'quoteText', 'giftBank', 'giftAccount',
+          'giftHolder', 'trackId', 'coverDataUrl', 'ownerId', 'ownerName', 'isShared',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'templateId', 'category', 'title', 'coupleNames', 'parentsInfo',
+          'eventDateText', 'session1Title', 'session1Time', 'session2Title', 'session2Time',
+          'venueName', 'venueAddress', 'mapsUrl', 'quoteText', 'giftBank', 'giftAccount',
+          'giftHolder', 'trackId', 'coverDataUrl', 'ownerId', 'ownerName', 'isShared',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidInvitationFields(data)
+        && data.ownerId == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    // ---------- /invitations/{invitationId} ----------
+    match /invitations/{invitationId} {
+      allow get: if isValidId(invitationId) && (
+        resource == null
+          ? isSignedIn()
+          : (existing().isShared == true || (isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin())))
+      );
+
+      allow list: if isSignedIn()
+        && (existing().isShared == true || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(invitationId)
+        && isValidInvitationCreate(incoming());
+
+      allow update: if isVerifiedUser()
+        && isValidId(invitationId)
+        && isValidInvitationFields(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'templateId', 'category', 'title', 'coupleNames', 'parentsInfo',
+          'eventDateText', 'session1Title', 'session1Time', 'session2Title', 'session2Time',
+          'venueName', 'venueAddress', 'mapsUrl', 'quoteText', 'giftBank', 'giftAccount',
+          'giftHolder', 'trackId', 'coverDataUrl', 'ownerName', 'isShared', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(invitationId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
     // ---------- /admins/{adminId} ----------
     match /admins/{adminId} {
       allow get: if isVerifiedUser() && isValidId(adminId) && (adminId == request.auth.uid || isAdmin());

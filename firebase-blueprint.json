@@ -277,6 +277,45 @@
         }
       },
       "required": ["uid"]
+    },
+    "Invitation": {
+      "title": "Invitation",
+      "description": "Online digital invitation document created in Lim Lumina Studio and shareable via direct link or WhatsApp.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[A-Za-z0-9\\-_]+$" },
+        "templateId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9\\-]+$" },
+        "category": { "type": "string", "enum": ["Pernikahan", "Lamaran", "Khitanan", "Ulang Tahun", "Wisuda", "Syukuran"], "maxLength": 40 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "coupleNames": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "parentsInfo": { "type": "string", "maxLength": 260 },
+        "eventDateText": { "type": "string", "maxLength": 80 },
+        "session1Title": { "type": "string", "maxLength": 80 },
+        "session1Time": { "type": "string", "maxLength": 80 },
+        "session2Title": { "type": "string", "maxLength": 80 },
+        "session2Time": { "type": "string", "maxLength": 80 },
+        "venueName": { "type": "string", "maxLength": 140 },
+        "venueAddress": { "type": "string", "maxLength": 260 },
+        "mapsUrl": { "type": "string", "maxLength": 400 },
+        "quoteText": { "type": "string", "maxLength": 500 },
+        "giftBank": { "type": "string", "maxLength": 60 },
+        "giftAccount": { "type": "string", "maxLength": 60 },
+        "giftHolder": { "type": "string", "maxLength": 100 },
+        "trackId": { "type": "string", "maxLength": 64 },
+        "coverDataUrl": { "type": "string", "maxLength": 350000 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "maxLength": 80 },
+        "isShared": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code", "templateId", "category", "title", "coupleNames", "parentsInfo",
+        "eventDateText", "session1Title", "session1Time", "session2Title", "session2Time",
+        "venueName", "venueAddress", "mapsUrl", "quoteText", "giftBank", "giftAccount",
+        "giftHolder", "trackId", "coverDataUrl", "ownerId", "ownerName", "isShared",
+        "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -291,6 +330,10 @@
     "/albums/{albumId}/audioChunks/{chunkKey}": {
       "schema": { "$ref": "#/entities/AlbumAudioChunk" },
       "description": "Chunked base64 custom uploaded audio (0..29) synced with the parent album; readable for shared albums, writable only by parent album owner or verified admin."
+    },
+    "/invitations/{invitationId}": {
+      "schema": { "$ref": "#/entities/Invitation" },
+      "description": "Online digital invitations readable via direct get for shared invitation guests and searchable by authenticated users; writes restricted to owner or verified admin."
     },
     "/users/{userId}/private/{docId}": {
       "schema": { "$ref": "#/entities/UserPrivateProfile" },

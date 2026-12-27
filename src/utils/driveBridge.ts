@@ -8,6 +8,10 @@ import type {
   CentralAlbumRecord,
   RawAlbumSyncPayload,
 } from './cloudAlbums';
+import type {
+  CentralInvitationRecord,
+  RawInvitationSyncPayload,
+} from './cloudInvitations';
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
@@ -95,6 +99,42 @@ export type CloudOpenDrawerMessage = {
   type: 'LUMINA_CLOUD_OPEN_DRAWER';
 };
 
+export type CloudInvitationsMessage = {
+  type: 'LUMINA_CLOUD_INVITATIONS';
+  invitations: CentralInvitationRecord[];
+};
+
+export type CloudSaveInvitationMessage = {
+  type: 'LUMINA_CLOUD_SAVE_INVITATION';
+  payload: RawInvitationSyncPayload;
+};
+
+export type CloudInvitationSaveResultMessage = {
+  type: 'LUMINA_CLOUD_INVITATION_SAVE_RESULT';
+  ok: boolean;
+  invitationId: string;
+  error?: string;
+};
+
+export type CloudRequestInvitationMessage = {
+  type: 'LUMINA_CLOUD_REQUEST_INVITATION';
+  requestId: string;
+  invitationId: string;
+};
+
+export type CloudInvitationResultMessage = {
+  type: 'LUMINA_CLOUD_INVITATION_RESULT';
+  requestId: string;
+  ok: boolean;
+  invitation: CentralInvitationRecord | null;
+  error?: string;
+};
+
+export type CloudDeleteInvitationMessage = {
+  type: 'LUMINA_CLOUD_DELETE_INVITATION';
+  invitationId: string;
+};
+
 export type ParentToIframeMessage =
   | DriveAuthMessage
   | DriveDisconnectMessage
@@ -102,7 +142,10 @@ export type ParentToIframeMessage =
   | CloudFullAlbumResultMessage
   | CloudSaveResultMessage
   | CloudStatusMessage
-  | CloudAlbumsMessage;
+  | CloudAlbumsMessage
+  | CloudInvitationsMessage
+  | CloudInvitationSaveResultMessage
+  | CloudInvitationResultMessage;
 
 export type IframeToParentMessage =
   | DriveReadyMessage
@@ -112,7 +155,10 @@ export type IframeToParentMessage =
   | CloudReadyMessage
   | CloudSaveAlbumMessage
   | CloudRequestFullAlbumMessage
-  | CloudOpenDrawerMessage;
+  | CloudOpenDrawerMessage
+  | CloudSaveInvitationMessage
+  | CloudRequestInvitationMessage
+  | CloudDeleteInvitationMessage;
 
 export function isTrustedOrigin(messageOrigin: string, expectedOrigin: string): boolean {
   if (!messageOrigin || !expectedOrigin) {
@@ -167,6 +213,19 @@ export function isIframeToParentMessage(payload: unknown): payload is IframeToPa
   }
   if (t === 'LUMINA_CLOUD_REQUEST_FULL_ALBUM') {
     return typeof msg.requestId === 'string' && typeof msg.albumId === 'string';
+  }
+  if (t === 'LUMINA_CLOUD_SAVE_INVITATION') {
+    return Boolean(
+      msg.payload &&
+        typeof msg.payload === 'object' &&
+        typeof (msg.payload as Record<string, unknown>).id === 'string'
+    );
+  }
+  if (t === 'LUMINA_CLOUD_REQUEST_INVITATION') {
+    return typeof msg.requestId === 'string' && typeof msg.invitationId === 'string';
+  }
+  if (t === 'LUMINA_CLOUD_DELETE_INVITATION') {
+    return typeof msg.invitationId === 'string';
   }
   return (
     t === 'LUMINA_DRIVE_READY' ||

@@ -25,13 +25,18 @@ import {
 } from './lib/firebaseAuth';
 import {
   deleteCentralAlbum,
+  deleteCentralInvitation,
   listCentralAlbums,
+  listCentralInvitations,
   loadCentralAlbumFull,
+  loadCentralInvitation,
   saveCentralAlbum,
+  saveCentralInvitation,
   testConnection,
   upsertPrivateProfile,
 } from './lib/firestoreClient';
 import type { CentralAlbumRecord, RawAlbumSyncPayload } from './utils/cloudAlbums';
+import type { CentralInvitationRecord, RawInvitationSyncPayload } from './utils/cloudInvitations';
 import { buildEmbeddedAppUrl, LUMINA_ASSET_PATH } from './utils/deepLink';
 import {
   isIframeToParentMessage,
@@ -41,7 +46,11 @@ import {
 
 function hasInvitationDeepLink(hash: string): boolean {
   const normalized = hash.trim().toLowerCase();
-  return normalized.startsWith('#album=') || normalized.startsWith('#lk=');
+  return (
+    normalized.startsWith('#album=') ||
+    normalized.startsWith('#lk=') ||
+    normalized.startsWith('#inv=')
+  );
 }
 
 function getReadableError(err: unknown): string {
@@ -71,6 +80,7 @@ export default function App() {
   const [authNoticeTone, setAuthNoticeTone] = useState<'warning' | 'success'>('warning');
 
   const [cloudAlbums, setCloudAlbums] = useState<CentralAlbumRecord[]>([]);
+  const [cloudInvitations, setCloudInvitations] = useState<CentralInvitationRecord[]>([]);
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -84,7 +94,11 @@ export default function App() {
   }, []);
 
   const syncStatusToIframe = useCallback(
-    (user: CloudUserProfile | null, albums: CentralAlbumRecord[]) => {
+    (
+      user: CloudUserProfile | null,
+      albums: CentralAlbumRecord[],
+      invitations: CentralInvitationRecord[]
+    ) => {
       postToIframe({
         type: 'LUMINA_CLOUD_STATUS',
         connected: Boolean(user),
@@ -96,6 +110,10 @@ export default function App() {
         type: 'LUMINA_CLOUD_ALBUMS',
         albums: user ? albums : [],
       });
+      postToIframe({
+        type: 'LUMINA_CLOUD_INVITATIONS',
+        invitations: user ? invitations : [],
+      });
     },
     [postToIframe]
   );
@@ -104,8 +122,12 @@ export default function App() {
     setCloudLoading(true);
     setCloudError(null);
     try {
-      const list = await listCentralAlbums();
+      const [list, invList] = await Promise.all([
+        listCentralAlbums(),
+        listCentralInvitations().catch(() => [] as CentralInvitationRecord[]),
+      ]);
       setCloudAlbums(list);
+      setCloudInvitations(invList);
       return list;
     } catch (err) {
       setCloudError(getReadableError(err));
@@ -209,6 +231,7 @@ export default function App() {
     } finally {
       setCloudUser(null);
       setCloudAlbums([]);
+      setCloudInvitations([]);
       setDrawerOpen(false);
       setIsGuestInvitation(false);
       setAuthNotice('Anda telah keluar. Silakan masuk kembali untuk mengakses aplikasi.');
@@ -318,6 +341,84 @@ export default function App() {
     }
   }, []);
 
+  const handleSaveInvitation = useCallback(
+    async (payload: RawInvitationSyncPayload) => {
+      if (!cloudUser) {
+        postToIframe({
+          type: 'LUMINA_CLOUD_INVITATION_SAVE_RESULT',
+          ok: false,
+          invitationId: payload.id,
+          error: 'Masuk terlebih dahulu untuk menyimpan undangan ke Cloud.',
+        });
+        return;
+      }
+      if (!cloudUser.emailVerified) {
+        postToIframe({
+          type: 'LUMINA_CLOUD_INVITATION_SAVE_RESULT',
+          ok: false,
+          invitationId: payload.id,
+          error: 'Verifikasi email Anda terlebih dahulu sebelum menyimpan undangan ke Cloud.',
+        });
+        return;
+      }
+      try {
+        const record = await saveCentralInvitation(payload);
+        setCloudInvitations((prev) => {
+          const rest = prev.filter((item) => item.id !== record.id);
+          return [record, ...rest];
+        });
+        postToIframe({
+          type: 'LUMINA_CLOUD_INVITATION_SAVE_RESULT',
+          ok: true,
+          invitationId: record.id,
+        });
+      } catch (err) {
+        const readable = getReadableError(err);
+        setCloudError(readable);
+        postToIframe({
+          type: 'LUMINA_CLOUD_INVITATION_SAVE_RESULT',
+          ok: false,
+          invitationId: payload.id,
+          error: readable,
+        });
+      }
+    },
+    [cloudUser, postToIframe]
+  );
+
+  const handleRequestInvitation = useCallback(
+    async (requestId: string, invitationId: string) => {
+      try {
+        const record = await loadCentralInvitation(invitationId);
+        postToIframe({
+          type: 'LUMINA_CLOUD_INVITATION_RESULT',
+          requestId,
+          ok: Boolean(record),
+          invitation: record,
+          error: record ? undefined : 'Undangan tidak ditemukan di Cloud.',
+        });
+      } catch (err) {
+        postToIframe({
+          type: 'LUMINA_CLOUD_INVITATION_RESULT',
+          requestId,
+          ok: false,
+          invitation: null,
+          error: getReadableError(err),
+        });
+      }
+    },
+    [postToIframe]
+  );
+
+  const handleDeleteInvitation = useCallback(async (invitationId: string) => {
+    try {
+      await deleteCentralInvitation(invitationId);
+      setCloudInvitations((prev) => prev.filter((item) => item.id !== invitationId));
+    } catch (err) {
+      setCloudError(getReadableError(err));
+    }
+  }, []);
+
   useEffect(() => {
     void testConnection();
   }, []);
@@ -333,6 +434,7 @@ export default function App() {
       } else {
         setCloudUser(null);
         setCloudAlbums([]);
+        setCloudInvitations([]);
         setIsCheckingAuth(false);
       }
     });
@@ -340,8 +442,8 @@ export default function App() {
   }, [refreshCloudAlbums]);
 
   useEffect(() => {
-    syncStatusToIframe(cloudUser, cloudAlbums);
-  }, [cloudUser, cloudAlbums, syncStatusToIframe]);
+    syncStatusToIframe(cloudUser, cloudAlbums, cloudInvitations);
+  }, [cloudUser, cloudAlbums, cloudInvitations, syncStatusToIframe]);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -364,7 +466,7 @@ export default function App() {
       }
 
       if (event.data.type === 'LUMINA_CLOUD_READY' || event.data.type === 'LUMINA_DRIVE_READY') {
-        syncStatusToIframe(cloudUser, cloudAlbums);
+        syncStatusToIframe(cloudUser, cloudAlbums, cloudInvitations);
       } else if (event.data.type === 'LUMINA_CLOUD_SAVE_ALBUM') {
         void handleCloudSave(event.data.payload);
       } else if (event.data.type === 'LUMINA_CLOUD_REQUEST_FULL_ALBUM') {
@@ -373,6 +475,12 @@ export default function App() {
           event.data.albumId,
           event.data.albumCode
         );
+      } else if (event.data.type === 'LUMINA_CLOUD_SAVE_INVITATION') {
+        void handleSaveInvitation(event.data.payload);
+      } else if (event.data.type === 'LUMINA_CLOUD_REQUEST_INVITATION') {
+        void handleRequestInvitation(event.data.requestId, event.data.invitationId);
+      } else if (event.data.type === 'LUMINA_CLOUD_DELETE_INVITATION') {
+        void handleDeleteInvitation(event.data.invitationId);
       } else if (event.data.type === 'LUMINA_CLOUD_OPEN_DRAWER') {
         if (cloudUser?.isAdmin) {
           setDrawerOpen(true);
@@ -388,7 +496,18 @@ export default function App() {
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [cloudUser, cloudAlbums, handleCloudSave, handleRequestFullAlbum, handleSignOut, syncStatusToIframe]);
+  }, [
+    cloudUser,
+    cloudAlbums,
+    cloudInvitations,
+    handleCloudSave,
+    handleRequestFullAlbum,
+    handleSaveInvitation,
+    handleRequestInvitation,
+    handleDeleteInvitation,
+    handleSignOut,
+    syncStatusToIframe,
+  ]);
 
   const showLoginPage = !isCheckingAuth && !cloudUser && !isGuestInvitation;
 
@@ -439,7 +558,7 @@ export default function App() {
       <iframe
         ref={iframeRef}
         src={iframeSrc}
-        onLoad={() => syncStatusToIframe(cloudUser, cloudAlbums)}
+        onLoad={() => syncStatusToIframe(cloudUser, cloudAlbums, cloudInvitations)}
         title="Lim Lumina Studio — Studio Album Foto Online & Undangan Digital"
         className="w-full h-full border-0 block touch-auto"
         allow="autoplay; clipboard-write; fullscreen"

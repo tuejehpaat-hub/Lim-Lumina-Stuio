@@ -193,6 +193,28 @@
     /* Area aman bottom nav pada ponsel layar poni/gesture */
     .safe-pb { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem); }
 
+    /* Tampilan Putar Full-Screen Vertical Scroll seperti Undangan Online */
+    #viewPreview {
+      -webkit-overflow-scrolling: touch;
+      scroll-behavior: smooth;
+    }
+    .pv-scroll-section {
+      scroll-snap-align: center;
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .pv-scroll-section.pv-in-view {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    @keyframes bounceSlow {
+      0%, 100% { transform: translateY(0); opacity: 0.9; }
+      50% { transform: translateY(6px); opacity: 0.45; }
+    }
+    .anim-bounce-slow { animation: bounceSlow 2s ease-in-out infinite; }
+    .inv-scroll-overlay { -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
+
     /* Pengaturan Cetak PDF Akurat 20x30 cm / 30x20 cm */
     #printRoot { display: none; }
     @media print {
@@ -522,95 +544,132 @@
       </div>
     </section>
 
-    <!-- 2. VIEW: PUTAR / FLIPBOOK OTOMATIS & MODE TAMU -->
-    <section id="viewPreview" class="hidden max-w-7xl mx-auto px-3 sm:px-5 space-y-4 anim-fade-up">
-      <!-- Toolbar Pratinjau -->
-      <div class="bg-white/95 backdrop-blur border border-studio-line rounded-3xl p-3 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-2">
+    <!-- 2. VIEW: TAMPILAN ALBUM FULL LAYAR & SCROLL KE BAWAH (Seperti Undangan Online) -->
+    <section id="viewPreview" class="hidden fixed inset-0 z-50 bg-[#181411] text-white overflow-y-auto overflow-x-hidden">
+      <!-- Progres Scroll Tipis di Paling Atas -->
+      <div class="fixed top-0 inset-x-0 z-[52] h-1 bg-white/10 pointer-events-none">
+        <div id="slideshowProgressBar" class="h-full bg-gradient-to-r from-amber-300 via-studio-accent to-amber-500 origin-left transition-transform duration-150" style="transform:scaleX(0);"></div>
+      </div>
+
+      <!-- Toolbar Atas Melayang Ringkas -->
+      <div class="sticky top-0 z-[51] bg-[#181411]/85 backdrop-blur-md border-b border-white/10 px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
-          <button id="btnExitGuestMode" type="button" class="hidden h-9 px-3 rounded-xl bg-amber-100 text-amber-900 text-xs font-semibold whitespace-nowrap">← Keluar Mode Tamu</button>
-          <div class="min-w-0">
-            <h2 id="previewTitleLabel" class="font-serif font-bold text-sm sm:text-base truncate">Pratinjau Album Kolase</h2>
-            <p id="previewSubtitleLabel" class="text-[11px] text-studio-muted truncate">Terputar otomatis dengan musik · Geser atau tekan panah kiri/kanan</p>
+          <button id="btnExitGuestMode" type="button" class="h-9 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold whitespace-nowrap transition shrink-0">← Tutup</button>
+          <div class="min-w-0 hidden sm:block">
+            <h2 id="previewTitleLabel" class="font-serif font-bold text-sm sm:text-base text-amber-50 truncate">Album Foto Online</h2>
+            <p id="previewSubtitleLabel" class="text-[11px] text-white/60 truncate">Gulir ke bawah untuk menikmati seluruh halaman album</p>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <button id="btnPreviewAutoPlay" type="button" class="h-9 px-3 rounded-xl bg-studio-accent text-white hover:bg-studio-accentDark text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap">
-            <span id="previewAutoIcon">❚❚</span><span id="previewAutoText">Otomatis: ON</span>
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <span id="previewPageCounter" class="px-2.5 py-1 rounded-lg bg-white/10 text-[11px] font-mono font-bold text-amber-200 tabular-nums whitespace-nowrap">01 / 22</span>
+          <button id="btnPreviewAutoPlay" type="button" title="Auto-Scroll" class="h-9 px-2.5 sm:px-3 rounded-xl bg-studio-accent text-white hover:bg-studio-accentDark text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap">
+            <span id="previewAutoIcon">❚❚</span><span id="previewAutoText" class="hidden sm:inline">Auto-Scroll</span>
           </button>
-          <select id="previewIntervalSelect" aria-label="Kecepatan putar otomatis" class="h-9 rounded-xl bg-studio-bg border border-studio-line px-2 text-xs font-semibold text-studio-ink focus:outline-none">
-            <option value="3">3 dtk</option>
-            <option value="4">4 dtk</option>
-            <option value="5" selected>5 dtk</option>
-            <option value="7">7 dtk</option>
-            <option value="10">10 dtk</option>
+          <select id="previewIntervalSelect" aria-label="Kecepatan auto-scroll" class="hidden sm:block h-9 rounded-xl bg-white/10 border border-white/15 px-2 text-xs font-semibold text-white focus:outline-none">
+            <option value="3" class="text-studio-ink">3 dtk</option>
+            <option value="4" class="text-studio-ink">4 dtk</option>
+            <option value="5" selected class="text-studio-ink">5 dtk</option>
+            <option value="7" class="text-studio-ink">7 dtk</option>
+            <option value="10" class="text-studio-ink">10 dtk</option>
           </select>
-          <button id="btnPreviewMusic" type="button" class="h-9 px-3 rounded-xl bg-studio-ink text-white hover:bg-black text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap">
-            <span id="previewMusicIcon">▶</span><span id="previewMusicText">Putar Musik</span>
+          <button id="btnPreviewMusic" type="button" class="h-9 px-2.5 sm:px-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/15 text-white text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap">
+            <span id="previewMusicIcon">▶</span><span id="previewMusicText" class="hidden sm:inline">Musik</span>
           </button>
-          <button id="btnPreviewSpreadToggle" type="button" class="hidden md:inline-flex items-center h-9 px-3 rounded-xl bg-studio-bg border border-studio-line hover:border-studio-accent text-xs font-semibold transition whitespace-nowrap">
-            Mode Buku
-          </button>
-          <button id="btnPreviewDownloadPdf" type="button" class="h-9 px-3 rounded-xl bg-white border border-studio-line hover:border-studio-accent text-studio-ink text-xs font-semibold transition whitespace-nowrap">↓ PDF</button>
-          <button id="btnPreviewPrint" type="button" class="h-9 px-3 rounded-xl bg-studio-soft hover:bg-studio-line text-studio-ink text-xs font-semibold transition whitespace-nowrap">Cetak</button>
-          <button id="btnPreviewShare" type="button" class="h-9 px-3 rounded-xl bg-studio-ink text-amber-200 hover:bg-black text-xs font-semibold transition whitespace-nowrap">Bagikan QR</button>
+          <button id="btnPreviewDownloadPdf" type="button" title="Unduh PDF" class="hidden md:inline-flex items-center h-9 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold transition whitespace-nowrap">↓ PDF</button>
+          <button id="btnPreviewShare" type="button" class="h-9 px-3 rounded-xl bg-amber-100 text-studio-ink hover:bg-white text-xs font-bold transition whitespace-nowrap">Kirim Klien</button>
         </div>
       </div>
 
-      <!-- Panggung Flipbook -->
-      <div id="previewSwipeArea" class="relative rounded-3xl bg-[#241F1B] p-4 sm:p-8 shadow-2xl min-h-[58vh] sm:min-h-[68vh] flex flex-col items-center justify-center overflow-hidden select-none">
-        <!-- Indikator Progres Slideshow -->
-        <div id="slideshowProgressTrack" class="absolute top-0 inset-x-0 h-1 bg-white/15 overflow-hidden pointer-events-none">
-          <div id="slideshowProgressBar" class="h-full bg-amber-400 origin-left" style="transform:scaleX(0);"></div>
-        </div>
+      <!-- Panggung Full-Screen Vertical Scroll (Semua 22 Halaman) -->
+      <div id="previewSwipeArea" class="relative w-full min-h-screen pb-24">
+        <div id="previewStage" class="w-full flex flex-col items-center"></div>
 
-        <!-- Panah Kiri / Kanan di Sisi Panggung -->
-        <button id="btnStagePrev" type="button" aria-label="Halaman sebelumnya" class="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/45 hover:bg-black/75 border border-white/25 text-white text-xl font-bold flex items-center justify-center backdrop-blur-sm transition">‹</button>
-        <button id="btnStageNext" type="button" aria-label="Halaman berikutnya" class="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/45 hover:bg-black/75 border border-white/25 text-white text-xl font-bold flex items-center justify-center backdrop-blur-sm transition">›</button>
-
-        <div id="previewStage" class="w-full flex items-center justify-center gap-1 sm:gap-2 px-10 sm:px-14"></div>
-
-        <!-- Navigasi Bawah Panggung -->
-        <div class="w-full max-w-xl mt-5 flex items-center justify-between gap-3 text-white">
-          <button id="btnPrevPreview" type="button" class="h-11 px-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold transition shrink-0 whitespace-nowrap">‹ Sebelumnya</button>
-          <div class="flex-1 flex flex-col items-center gap-1 min-w-0">
-            <span id="previewPageCounter" class="text-xs font-mono font-bold text-amber-200 tabular-nums">Halaman 01 / 22</span>
-            <input id="previewPageSlider" type="range" min="0" max="21" value="0" class="w-full accent-amber-400" />
+        <!-- Penutup / Footer Album -->
+        <div class="max-w-xl mx-auto px-5 py-16 text-center space-y-4">
+          <div class="w-12 h-[1px] bg-amber-300/60 mx-auto"></div>
+          <h3 id="previewClosingTitle" class="font-serif text-2xl sm:text-3xl font-bold text-amber-50">Terima Kasih</h3>
+          <p id="previewClosingSubtitle" class="text-xs sm:text-sm text-white/65 leading-relaxed">Seluruh momen telah ditampilkan. Gulir kembali ke atas atau bagikan album ini kepada klien.</p>
+          <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            <button id="btnPreviewScrollTop" type="button" class="h-10 px-5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold transition">↑ Kembali ke Awal</button>
+            <button id="btnPreviewShareFooter" type="button" class="h-10 px-5 rounded-xl bg-studio-accent hover:bg-studio-accentDark text-white text-xs font-semibold transition">Kirim ke Klien</button>
           </div>
-          <button id="btnNextPreview" type="button" class="h-11 px-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold transition shrink-0 whitespace-nowrap">Berikutnya ›</button>
+          <div class="pt-6 text-[10px] tracking-[0.2em] uppercase text-white/35">Lim Lumina Studio</div>
         </div>
       </div>
     </section>
 
-    <!-- 3. VIEW: BERANDA / HALAMAN AWAL (Pencarian Album + Tombol Buat Album) -->
-    <section id="viewSearch" class="max-w-6xl mx-auto px-3 sm:px-5 space-y-5 anim-fade-up">
-      <!-- Hero Beranda Ringkas: Pencarian & CTA Buat Album -->
+    <!-- 3. VIEW: BERANDA / HALAMAN AWAL (Pencarian + Panel Template Album & Undangan Terpisah) -->
+    <section id="viewSearch" class="max-w-6xl mx-auto px-3 sm:px-5 space-y-6 anim-fade-up">
+      <!-- Hero Beranda: Tombol + Buat Album & + Buat Undangan Online Tepat di Bawahnya -->
       <div class="relative overflow-hidden rounded-3xl bg-studio-ink text-white p-6 sm:p-8 shadow-xl">
         <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-amber-400/20 blur-3xl"></div>
         <div class="pointer-events-none absolute -bottom-24 -left-12 w-56 h-56 rounded-full bg-studio-accent/25 blur-3xl"></div>
         <div class="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
           <div class="space-y-2 max-w-2xl">
             <h1 class="font-serif text-2xl sm:text-3xl font-bold leading-tight text-balance">
-              Temukan Album Kolase atau Mulai Karya Baru
+              Album Foto Online &amp; Undangan Digital dalam Satu Studio
             </h1>
             <p class="text-xs sm:text-sm text-white/80 leading-relaxed">
-              Cari album berdasarkan nama klien, judul, atau kode unik <span class="font-mono text-amber-200">LA-2026-XXXX</span>. Setiap album dapat diputar otomatis dengan musik pilihan dan dibagikan lewat tautan atau QR code.
+              Buat album kolase 22 halaman siap kirim ke klien atau desain undangan online interaktif dengan musik latar pilihan. Cari karya tersimpan dengan cepat menggunakan kode unik <span class="font-mono text-amber-200">LA-2026-XXXX</span>.
             </p>
           </div>
-          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button id="btnCreateAlbumHome" type="button" class="h-12 px-6 rounded-2xl bg-studio-accent hover:bg-studio-accentDark text-white text-sm font-semibold shadow-lg transition whitespace-nowrap">
+          <div class="flex flex-col gap-2.5 shrink-0 w-full md:w-auto md:min-w-[230px]">
+            <button id="btnCreateAlbumHome" type="button" class="w-full h-12 px-6 rounded-2xl bg-studio-accent hover:bg-studio-accentDark text-white text-sm font-semibold shadow-lg transition whitespace-nowrap">
               + Buat Album
+            </button>
+            <button id="btnCreateInvitationHome" type="button" class="w-full h-11 px-6 rounded-2xl bg-white/10 hover:bg-white/20 border border-amber-200/45 text-amber-100 text-sm font-semibold shadow transition whitespace-nowrap">
+              + Buat Undangan Online
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Panel Pencarian -->
+      <!-- Panel 1: Template Pembuatan Album Online -->
+      <div class="bg-white border border-studio-line rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-studio-accent">Album Kolase • 22 Halaman</span>
+            <h2 class="font-serif text-lg sm:text-xl font-bold mt-0.5">Template Album Online</h2>
+            <p class="text-xs text-studio-muted mt-0.5">Pilih desain album untuk langsung membuka Editor. Orientasi Potret / Lanskap dipilih di dalam Editor.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button data-home-tpl-filter="all" type="button" class="home-tpl-filter-btn px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition bg-studio-ink text-white border-studio-ink">Semua (20)</button>
+            <button data-home-tpl-filter="classic" type="button" class="home-tpl-filter-btn px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition bg-white text-studio-muted border-studio-line hover:border-studio-accent">Klasik (10)</button>
+            <button data-home-tpl-filter="textured" type="button" class="home-tpl-filter-btn px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition bg-white text-studio-muted border-studio-line hover:border-studio-accent">Bertekstur &amp; Bunga (10)</button>
+          </div>
+        </div>
+        <div id="homeAlbumTemplatesGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
+      </div>
+
+      <!-- Panel 2: Template Pembuatan Undangan Online (Terpisah) -->
+      <div class="bg-gradient-to-br from-[#FBF7F0] to-[#F3EBE0] border border-amber-200/80 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-800">Undangan Digital • Interaktif</span>
+            <h2 class="font-serif text-lg sm:text-xl font-bold mt-0.5">Template Undangan Online</h2>
+            <p class="text-xs text-studio-muted mt-0.5">Desain undangan digital scroll-ke-bawah lengkap dengan jadwal acara, lokasi Google Maps, musik, &amp; amplop digital.</p>
+          </div>
+          <button id="btnOpenInvTemplatesBtn" type="button" class="h-9 px-4 rounded-xl bg-studio-ink hover:bg-black text-amber-100 text-xs font-semibold transition whitespace-nowrap">
+            + Mulai Undangan Baru
+          </button>
+        </div>
+        <div id="homeInvitationTemplatesGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+        <div id="savedInvitationsWrap" class="hidden pt-3 border-t border-amber-200/70 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="font-serif text-sm font-bold text-studio-ink">Undangan Online Tersimpan</h3>
+            <span id="savedInvitationsCount" class="text-[11px] font-mono text-studio-muted"></span>
+          </div>
+          <div id="savedInvitationsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+      </div>
+
+      <!-- Panel Pencarian Album Klien -->
       <div class="bg-white border border-studio-line rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="font-serif text-lg sm:text-xl font-bold">Pencarian Album</h2>
-            <p class="text-xs text-studio-muted mt-0.5">Filter dari album perangkat maupun album yang dibagikan di Database Cloud.</p>
+            <h2 class="font-serif text-lg sm:text-xl font-bold">Pencarian Album Klien</h2>
+            <p class="text-xs text-studio-muted mt-0.5">Filter dari album perangkat maupun album yang tersimpan di Database Cloud.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button id="btnSearchStorageBtn" type="button" class="h-9 px-3 rounded-xl bg-white border border-studio-line hover:border-studio-accent text-xs font-semibold transition whitespace-nowrap">Backup / Data</button>
@@ -673,13 +732,13 @@
     <div class="absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/80 pointer-events-none"></div>
 
     <div class="relative z-10 w-full max-w-md rounded-3xl bg-[#FBF7F1]/95 text-studio-ink p-6 sm:p-8 text-center shadow-2xl border border-amber-200/70 space-y-5 anim-fade-up">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100/90 text-amber-900 text-[10px] font-bold uppercase tracking-[0.2em]">
-        Undangan Album Online
+      <div id="splashBadgeLabel" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100/90 text-amber-900 text-[10px] font-bold uppercase tracking-[0.2em]">
+        Album Foto Online
       </div>
 
       <div id="splashGuestWrap" class="hidden space-y-0.5">
-        <div class="text-[11px] text-studio-muted uppercase tracking-widest">Kepada Yth.</div>
-        <div id="splashGuestName" class="font-garamond italic font-bold text-xl text-studio-ink">Tamu Undangan</div>
+        <div class="text-[11px] text-studio-muted uppercase tracking-widest">Untuk Klien</div>
+        <div id="splashGuestName" class="font-garamond italic font-bold text-xl text-studio-ink"></div>
       </div>
 
       <div class="w-28 aspect-[2/3] mx-auto rounded-2xl overflow-hidden shadow-lg border-2 border-white bg-white flex items-center justify-center p-2">
@@ -979,66 +1038,80 @@
   </div>
 
   <!-- =========================================================
-       MODAL: BAGIKAN LINK UNDANGAN & EKSPOR MANDIRI
+       MODAL: KIRIM LINK ALBUM KE KLIEN (Preview Thumbnail WhatsApp)
        ========================================================= -->
   <div id="shareModal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-3xl w-full max-w-xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4 anim-fade-up">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <h3 class="font-serif text-xl font-bold">Bagikan Link Undangan Online</h3>
-          <p id="shareAlbumSubtitle" class="text-xs text-studio-muted">Kirim tautan undangan atau file mandiri ke klien &amp; tamu.</p>
+          <h3 class="font-serif text-xl font-bold">Kirim Album ke Klien</h3>
+          <p id="shareAlbumSubtitle" class="text-xs text-studio-muted">Bagikan tautan album lengkap beserta thumbnail sampul untuk WhatsApp.</p>
         </div>
         <button data-close-modal="shareModal" type="button" class="w-9 h-9 rounded-xl bg-studio-bg hover:bg-studio-line font-bold">✕</button>
       </div>
 
+      <!-- Pratinjau Thumbnail Kartu Link WhatsApp -->
+      <div class="rounded-2xl bg-[#E7F6E9] border border-emerald-200 p-3 space-y-2">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-900">Pratinjau Link WhatsApp Klien</div>
+        <div class="bg-white rounded-xl overflow-hidden shadow-sm border border-emerald-100 flex items-stretch gap-3">
+          <div class="w-24 sm:w-28 bg-studio-soft shrink-0 overflow-hidden flex items-center justify-center">
+            <img id="shareWaThumbImg" alt="Thumbnail Album" class="w-full h-full object-cover hidden" />
+            <img id="shareWaThumbFallback" src="/assets/aistudio/logo_hitam_500x500px_4bc94ce3.png" alt="Lim Lumina Studio" class="w-12 h-12 object-contain" />
+          </div>
+          <div class="py-2.5 pr-3 min-w-0 flex flex-col justify-center space-y-0.5">
+            <div id="shareWaTitle" class="font-semibold text-xs sm:text-sm text-studio-ink truncate">Album Foto Online</div>
+            <div id="shareWaDesc" class="text-[11px] text-studio-muted line-clamp-2">Lihat album foto kolase 22 halaman lengkap dengan musik pilihan.</div>
+            <div id="shareWaDomain" class="text-[10px] font-mono text-emerald-700 truncate pt-0.5">lim-lumina-studio</div>
+          </div>
+        </div>
+        <p class="text-[10px] text-emerald-900/80 leading-snug">Tips: Klik <strong>Kirim Gambar + Link (HP)</strong> atau <strong>Unduh Thumbnail</strong> agar foto sampul album ikut tampil tajam saat dikirim di chat WhatsApp.</p>
+      </div>
+
       <!-- Peringatan otomatis jika di lingkungan preview / file lokal -->
-      <div id="shareEnvWarning" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1.5 leading-relaxed">
+      <div id="shareEnvWarning" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1 leading-relaxed">
         <div class="font-bold">Info Link Preview / Lokal:</div>
-        <p id="shareEnvWarningText">Saat ini aplikasi berjalan di lingkungan lokal/preview, sehingga tautan sementara tidak bisa langsung dibuka di HP lain. Gunakan <strong>Unduh File Mandiri (.html)</strong> agar klien dapat membuka album lengkap beserta lagunya secara offline di HP mana pun, atau isi <strong>URL Domain Hosting</strong> Anda di bawah.</p>
+        <p id="shareEnvWarningText">Isi <strong>URL Domain Hosting</strong> Anda di bawah agar link bisa langsung dibuka di HP klien, atau unduh file mandiri (.html).</p>
       </div>
 
-      <!-- Personalisasi Nama Tamu & Domain Hosting -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <label class="space-y-1 text-xs font-semibold">
-          <span>Nama Tamu Penerima (Opsional)</span>
-          <input id="shareGuestInput" type="text" placeholder="cth: Bpk. Budi &amp; Keluarga" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal focus:outline-none focus:border-studio-accent" />
-        </label>
-        <label class="space-y-1 text-xs font-semibold">
-          <span>URL Domain Hosting (Opsional)</span>
-          <input id="shareHostInput" type="url" placeholder="https://namasitusanda.netlify.app/" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal focus:outline-none focus:border-studio-accent" />
-        </label>
-      </div>
+      <!-- Domain Hosting Opsional -->
+      <label class="block space-y-1 text-xs font-semibold">
+        <span>URL Domain Hosting (Opsional, cth: Netlify)</span>
+        <input id="shareHostInput" type="url" placeholder="https://namasitusanda.netlify.app/" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal focus:outline-none focus:border-studio-accent" />
+      </label>
 
-      <!-- Output Link -->
-      <div class="space-y-2">
+      <!-- Output Link Klien -->
+      <div class="space-y-1.5">
         <div class="flex items-center justify-between text-[11px] font-semibold text-studio-muted">
-          <span id="shareLinkTypeLabel">Tautan Undangan</span>
+          <span id="shareLinkTypeLabel">Tautan Album Klien</span>
           <span id="shareCodePill" class="font-mono text-studio-accent"></span>
         </div>
         <div class="flex gap-2">
           <input id="shareUrlOutput" type="text" readonly class="flex-1 h-10 rounded-xl border border-studio-line bg-studio-bg px-3 text-xs font-mono text-studio-ink" />
-          <button id="btnCopyShareUrl" type="button" class="h-10 px-4 rounded-xl bg-studio-ink hover:bg-black text-white text-xs font-semibold shrink-0">Salin</button>
+          <button id="btnCopyShareUrl" type="button" class="h-10 px-4 rounded-xl bg-studio-ink hover:bg-black text-white text-xs font-semibold shrink-0">Salin Link</button>
         </div>
       </div>
 
-      <!-- QR Code + Aksi Cepat -->
+      <!-- QR Code + Aksi Kirim ke Klien -->
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center bg-studio-bg border border-studio-line rounded-2xl p-4">
         <div class="sm:col-span-5 flex flex-col items-center gap-2">
-          <div id="shareQrBox" class="w-36 h-36 rounded-2xl bg-white border border-studio-line p-2 flex items-center justify-center overflow-hidden text-[10px] text-studio-muted text-center">
+          <div id="shareQrBox" class="w-32 h-32 rounded-2xl bg-white border border-studio-line p-2 flex items-center justify-center overflow-hidden text-[10px] text-studio-muted text-center">
             Menyiapkan QR...
           </div>
-          <button id="btnDownloadQr" type="button" class="text-[11px] font-semibold text-studio-accent hover:underline">Unduh QR PNG</button>
+          <div class="flex items-center gap-3">
+            <button id="btnDownloadQr" type="button" class="text-[11px] font-semibold text-studio-accent hover:underline">Unduh QR</button>
+            <button id="btnDownloadWaThumb" type="button" class="text-[11px] font-semibold text-emerald-700 hover:underline">Unduh Thumbnail</button>
+          </div>
         </div>
 
         <div class="sm:col-span-7 grid grid-cols-1 gap-2">
           <button id="btnShareWhatsApp" type="button" class="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
-            Kirim via WhatsApp
+            Kirim Link via WhatsApp
           </button>
           <button id="btnNativeShare" type="button" class="h-10 px-4 rounded-xl bg-white border border-studio-line hover:border-studio-accent text-xs font-semibold transition">
-            Bagikan Cepat (HP)
+            Kirim Gambar + Link (HP)
           </button>
           <button id="btnPreviewGuestFromShare" type="button" class="h-10 px-4 rounded-xl bg-studio-soft hover:bg-studio-line text-studio-ink text-xs font-semibold transition">
-            Pratinjau Tampilan Tamu
+            Pratinjau Tampilan Klien
           </button>
           <div class="flex items-center gap-2 pt-1">
             <select id="standaloneQualitySelect" aria-label="Kualitas File Mandiri" class="h-10 rounded-xl border border-studio-line bg-white px-2 text-[11px] font-semibold">
@@ -1084,6 +1157,180 @@
         <button data-close-modal="confirmModal" type="button" class="h-10 px-4 rounded-xl bg-studio-bg hover:bg-studio-line text-xs font-semibold">Batal</button>
         <button id="btnConfirmProceed" type="button" class="h-10 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Ya, Lanjutkan</button>
       </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: PEMBUAT UNDANGAN ONLINE (6 Template Eksklusif)
+       ========================================================= -->
+  <input id="invCoverFileInput" type="file" accept="image/*" class="hidden" />
+  <div id="invitationEditorModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-3xl w-full max-w-4xl max-h-[94vh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-5 anim-fade-up">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-studio-accent">Undangan Digital Interaktif</span>
+          <h3 class="font-serif text-xl sm:text-2xl font-bold">Buat Undangan Online</h3>
+          <p class="text-xs text-studio-muted">Isi detail acara, pilih template &amp; musik, lalu simpan ke perangkat &amp; Cloud.</p>
+        </div>
+        <button data-close-modal="invitationEditorModal" type="button" class="w-9 h-9 rounded-xl bg-studio-bg hover:bg-studio-line font-bold shrink-0">✕</button>
+      </div>
+
+      <!-- Pilih Template Undangan -->
+      <div class="space-y-2">
+        <div class="text-xs font-semibold text-studio-ink">Pilih Template Undangan (6 Desain)</div>
+        <div id="invEditorTplPicker" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+        <!-- Form Kolom Kiri -->
+        <div class="md:col-span-7 space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="space-y-1 font-semibold">
+              <span>Jenis Acara</span>
+              <select id="invCategory" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal focus:outline-none">
+                <option value="Pernikahan">Pernikahan</option>
+                <option value="Lamaran">Lamaran</option>
+                <option value="Khitanan">Khitanan</option>
+                <option value="Ulang Tahun">Ulang Tahun</option>
+                <option value="Wisuda">Wisuda</option>
+                <option value="Syukuran">Syukuran</option>
+              </select>
+            </label>
+            <label class="space-y-1 font-semibold">
+              <span>Judul Undangan *</span>
+              <input id="invTitle" type="text" placeholder="cth: Undangan Pernikahan" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal focus:outline-none focus:border-studio-accent" />
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="space-y-1 font-semibold">
+              <span>Nama Mempelai / Utama *</span>
+              <input id="invCoupleNames" type="text" placeholder="cth: Raka &amp; Naya" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal focus:outline-none focus:border-studio-accent" />
+            </label>
+            <label class="space-y-1 font-semibold">
+              <span>Tanggal Acara</span>
+              <input id="invEventDate" type="text" placeholder="cth: Sabtu, 20 Juni 2026" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal focus:outline-none focus:border-studio-accent" />
+            </label>
+          </div>
+          <label class="block space-y-1 font-semibold">
+            <span>Info Orang Tua / Keluarga (Opsional)</span>
+            <input id="invParentsInfo" type="text" placeholder="Putra Bpk. A &amp; Ibu B — Putri Bpk. C &amp; Ibu D" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal focus:outline-none focus:border-studio-accent" />
+          </label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="space-y-1 font-semibold">
+              <span>Sesi 1</span>
+              <input id="invSession1Title" type="text" value="Akad / Pemberkatan" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal" />
+            </label>
+            <label class="space-y-1 font-semibold">
+              <span>Waktu Sesi 1</span>
+              <input id="invSession1Time" type="text" placeholder="08.00 – 10.00 WIB" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal" />
+            </label>
+            <label class="space-y-1 font-semibold">
+              <span>Sesi 2</span>
+              <input id="invSession2Title" type="text" value="Resepsi" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal" />
+            </label>
+            <label class="space-y-1 font-semibold">
+              <span>Waktu Sesi 2</span>
+              <input id="invSession2Time" type="text" placeholder="11.00 – 14.00 WIB" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal" />
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="space-y-1 font-semibold">
+              <span>Nama Lokasi / Gedung</span>
+              <input id="invVenueName" type="text" placeholder="cth: Balai Kartini Jakarta" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal" />
+            </label>
+            <label class="space-y-1 font-semibold">
+              <span>Link Google Maps (Opsional)</span>
+              <input id="invMapsUrl" type="url" placeholder="https://maps.google.com/..." class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal" />
+            </label>
+          </div>
+          <label class="block space-y-1 font-semibold">
+            <span>Alamat Lengkap</span>
+            <input id="invVenueAddress" type="text" placeholder="Jl. Jend. Gatot Subroto Kav. 37, Jakarta" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal" />
+          </label>
+          <label class="block space-y-1 font-semibold">
+            <span>Kutipan / Pesan Pembuka</span>
+            <textarea id="invQuote" rows="2" placeholder="Dengan memohon rahmat dan ridho-Nya, kami bermaksud menyelenggarakan acara..." class="w-full rounded-xl border border-studio-line bg-studio-bg p-3 font-normal"></textarea>
+          </label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="space-y-1 font-semibold">
+              <span>Bank (Opsional)</span>
+              <input id="invGiftBank" type="text" placeholder="BCA" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal" />
+            </label>
+            <label class="space-y-1 font-semibold">
+              <span>No. Rekening</span>
+              <input id="invGiftAccount" type="text" placeholder="1234567890" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal" />
+            </label>
+            <label class="space-y-1 font-semibold">
+              <span>Atas Nama</span>
+              <input id="invGiftHolder" type="text" placeholder="Nama" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal" />
+            </label>
+          </div>
+          <label class="block space-y-1 font-semibold">
+            <span>Musik Latar Undangan</span>
+            <select id="invTrackSelect" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal">
+              <option value="ivory-waltz">Ivory Waltz (Romantis Lembut)</option>
+              <option value="golden-hour">Golden Hour (Hangat Akustik)</option>
+              <option value="velvet-piano">Velvet Piano (Klasik Elegan)</option>
+              <option value="garden-harp">Garden Harp (Botanical Cerah)</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- Foto Sampul & Preview Mini Kolom Kanan -->
+        <div class="md:col-span-5 flex flex-col gap-3">
+          <div id="invLiveMiniPreview" class="rounded-3xl border border-studio-line overflow-hidden shadow-md min-h-[340px] flex flex-col items-center justify-center p-6 text-center space-y-3"></div>
+          <div class="flex gap-2">
+            <button id="btnInvUploadCover" type="button" class="flex-1 h-10 rounded-xl bg-studio-soft hover:bg-studio-line text-studio-ink text-xs font-semibold transition">+ Foto Sampul</button>
+            <button id="btnInvRemoveCover" type="button" class="h-10 px-3 rounded-xl bg-white border border-studio-line hover:border-red-300 text-xs font-semibold text-red-600 transition">Hapus</button>
+          </div>
+          <div id="invSaveNotice" class="hidden p-3 rounded-xl text-[11px] leading-relaxed"></div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-studio-line">
+        <button id="btnInvPreviewFull" type="button" class="h-10 px-4 rounded-xl bg-studio-soft hover:bg-studio-line text-studio-ink text-xs font-semibold transition">Pratinjau Full Layar</button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button data-close-modal="invitationEditorModal" type="button" class="h-10 px-4 rounded-xl bg-white border border-studio-line text-xs font-semibold">Batal</button>
+          <button id="btnInvSave" type="button" class="h-10 px-5 rounded-xl bg-studio-ink hover:bg-black text-white text-xs font-semibold shadow transition">Simpan Undangan</button>
+          <button id="btnInvSaveAndShare" type="button" class="h-10 px-5 rounded-xl bg-studio-accent hover:bg-studio-accentDark text-white text-xs font-semibold shadow transition">Simpan &amp; Bagikan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       OVERLAY: PRATINJAU FULL-SCREEN UNDANGAN ONLINE
+       ========================================================= -->
+  <div id="invitationPreviewOverlay" class="hidden fixed inset-0 z-[55] overflow-y-auto inv-scroll-overlay">
+    <div id="invPreviewFloatingBar" class="fixed top-3 right-3 z-[57] flex items-center gap-2">
+      <button id="btnInvPreviewMusic" type="button" class="h-9 px-3 rounded-xl bg-black/55 backdrop-blur border border-white/20 text-white text-xs font-semibold">▶ Musik</button>
+      <button id="btnInvPreviewShare" type="button" class="h-9 px-3 rounded-xl bg-amber-100 text-studio-ink text-xs font-bold shadow">Bagikan</button>
+      <button id="btnInvPreviewClose" type="button" class="h-9 px-3 rounded-xl bg-black/55 backdrop-blur border border-white/20 text-white text-xs font-semibold">✕ Tutup</button>
+    </div>
+    <div id="invPreviewContent" class="w-full min-h-screen"></div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: BAGIKAN UNDANGAN ONLINE
+       ========================================================= -->
+  <div id="invitationShareModal" class="hidden fixed inset-0 z-[58] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md p-5 sm:p-6 shadow-2xl space-y-4 anim-fade-up">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="font-serif text-lg font-bold">Bagikan Undangan Online</h3>
+          <p id="invShareSubtitle" class="text-xs text-studio-muted">Kirim tautan undangan digital via WhatsApp atau salin link.</p>
+        </div>
+        <button data-close-modal="invitationShareModal" type="button" class="w-8 h-8 rounded-xl bg-studio-bg hover:bg-studio-line font-bold">✕</button>
+      </div>
+      <label class="block space-y-1 text-xs font-semibold">
+        <span>Nama Tamu (Opsional)</span>
+        <input id="invShareGuestInput" type="text" placeholder="cth: Bpk. Budi &amp; Keluarga" class="w-full h-10 rounded-xl border border-studio-line bg-studio-bg px-3 font-normal" />
+      </label>
+      <div class="flex gap-2">
+        <input id="invShareUrlOutput" type="text" readonly class="flex-1 h-10 rounded-xl border border-studio-line bg-studio-bg px-3 text-xs font-mono" />
+        <button id="btnCopyInvShareUrl" type="button" class="h-10 px-4 rounded-xl bg-studio-ink text-white text-xs font-semibold">Salin</button>
+      </div>
+      <button id="btnShareInvWa" type="button" class="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">Kirim via WhatsApp</button>
     </div>
   </div>
 
@@ -1760,8 +2007,14 @@
           userEmail: '',
           isAdmin: false,
           albumCount: 0,
-          albums: []
+          albums: [],
+          invitations: []
         },
+        homeTemplateFilter: 'all',
+        activeInvitationId: null,
+        activeInvitationTpl: 'ivory-royal',
+        invCoverDataUrl: '',
+        previewInvitationObj: null,
         pdfModal: {
           blob: null,
           url: null,
@@ -2016,13 +2269,39 @@
         const playing = Boolean(state.slideshow.isPlaying);
         const btn = $('#btnPreviewAutoPlay');
         if (btn) {
-          btn.className = 'h-9 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap ' +
-            (playing ? 'bg-studio-accent text-white hover:bg-studio-accentDark' : 'bg-studio-soft text-studio-ink hover:bg-studio-line');
+          btn.className = 'h-9 px-2.5 sm:px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap ' +
+            (playing ? 'bg-studio-accent text-white hover:bg-studio-accentDark' : 'bg-white/15 text-white hover:bg-white/25 border border-white/15');
         }
         if ($('#previewAutoIcon')) $('#previewAutoIcon').textContent = playing ? '❚❚' : '▶';
-        if ($('#previewAutoText')) $('#previewAutoText').textContent = playing ? 'Otomatis: ON' : 'Otomatis: Jeda';
+        if ($('#previewAutoText')) $('#previewAutoText').textContent = playing ? 'Auto-Scroll' : 'Jeda Scroll';
         if ($('#slideIntervalSelect')) $('#slideIntervalSelect').value = String(state.slideshow.intervalSec);
         if ($('#previewIntervalSelect')) $('#previewIntervalSelect').value = String(state.slideshow.intervalSec);
+      }
+
+      let previewScrollObserver = null;
+      let isProgrammaticPreviewScroll = false;
+
+      function updatePreviewScrollProgress() {
+        const scroller = $('#viewPreview');
+        const bar = $('#slideshowProgressBar');
+        if (!scroller || !bar) return;
+        const max = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
+        const ratio = Math.max(0, Math.min(1, scroller.scrollTop / max));
+        bar.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+      }
+
+      function scrollToPreviewPage(idx) {
+        const clamped = Math.max(0, Math.min(21, idx));
+        state.activePageIndex = clamped;
+        const el = document.querySelector('#previewStage [data-pv-page="' + clamped + '"]');
+        if (el) {
+          isProgrammaticPreviewScroll = true;
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => { isProgrammaticPreviewScroll = false; }, 750);
+        }
+        if ($('#previewPageCounter')) {
+          $('#previewPageCounter').textContent = String(clamped + 1).padStart(2, '0') + ' / 22';
+        }
       }
 
       function stopSlideshow() {
@@ -2031,11 +2310,6 @@
           state.slideshow.timerId = null;
         }
         state.slideshow.isPlaying = false;
-        const bar = $('#slideshowProgressBar');
-        if (bar) {
-          bar.classList.remove('slideshow-bar-run');
-          bar.style.transform = 'scaleX(0)';
-        }
         updateSlideshowUi();
       }
 
@@ -2051,13 +2325,9 @@
             stopSlideshow();
             return;
           }
-          const step = getPreviewStep(1);
-          const nextIdx = state.activePageIndex + step;
-          state.activePageIndex = nextIdx > 21 ? 0 : nextIdx;
-          renderPreviewView(true);
-          restartSlideshowProgressBar();
+          const nextIdx = state.activePageIndex >= 21 ? 0 : state.activePageIndex + 1;
+          scrollToPreviewPage(nextIdx);
         }, ms);
-        restartSlideshowProgressBar();
       }
 
       function startSlideshow() {
@@ -2077,28 +2347,26 @@
       }
 
       function stepPreviewPage(dir) {
-        const step = getPreviewStep(dir);
-        if (dir > 0) {
-          state.activePageIndex = state.activePageIndex >= 21 ? 0 : Math.min(21, state.activePageIndex + step);
-        } else {
-          state.activePageIndex = state.activePageIndex <= 0 ? 21 : Math.max(0, state.activePageIndex - step);
-        }
-        renderPreviewView(true);
+        const nextIdx = dir > 0
+          ? (state.activePageIndex >= 21 ? 0 : state.activePageIndex + 1)
+          : (state.activePageIndex <= 0 ? 21 : state.activePageIndex - 1);
+        scrollToPreviewPage(nextIdx);
         if (state.slideshow.isPlaying) scheduleSlideshowTimer();
       }
 
       /* -------------------------------------------------------
-       * 7. PENYIMPANAN LOKAL ATOMIK (IndexedDB v4 + Memori Aman)
+       * 7. PENYIMPANAN LOKAL ATOMIK (IndexedDB v5 + Memori Aman)
        * ------------------------------------------------------- */
       const DB_NAME = 'LuminaAlbumDB_v1';
-      const DB_VER = 4;
+      const DB_VER = 5;
       let idb = null;
       const memStore = {
         albums: new Map(),
         album_photos: new Map(),
         album_audio: new Map(),
         drafts: new Map(),
-        album_pdfs: new Map()
+        album_pdfs: new Map(),
+        invitations: new Map()
       };
 
       function parseIdbError(err) {
@@ -2138,6 +2406,7 @@
               if (!db.objectStoreNames.contains('album_audio')) db.createObjectStore('album_audio', { keyPath: 'id' });
               if (!db.objectStoreNames.contains('drafts')) db.createObjectStore('drafts', { keyPath: 'id' });
               if (!db.objectStoreNames.contains('album_pdfs')) db.createObjectStore('album_pdfs', { keyPath: 'id' });
+              if (!db.objectStoreNames.contains('invitations')) db.createObjectStore('invitations', { keyPath: 'id' });
             };
             req.onsuccess = (ev) => {
               idb = ev.target.result;
@@ -3872,41 +4141,98 @@
         if ($('#pageCaptionInput')) $('#pageCaptionInput').value = pt.caption || '';
       }
 
-      function renderPreviewView(animatePage) {
+      function renderPreviewView() {
         const tpl = getActiveTemplate();
         const isLand = state.orientation === 'landscape';
-        const isDesktop = window.innerWidth >= 768;
-        const spreadOn = state.previewSpread && isDesktop && state.activePageIndex > 0 && state.activePageIndex < 21;
+        const albumTitle = state.currentMeta.title || 'Album Foto Online';
+        const clientText = state.currentMeta.clientName || '';
+        const metaLine = (clientText ? clientText + ' · ' : '') + tpl.name + ' · ' + (isLand ? '30×20 cm' : '20×30 cm');
 
-        if ($('#previewTitleLabel')) $('#previewTitleLabel').textContent = state.currentMeta.title || 'Pratinjau Album Kolase';
-        if ($('#previewSubtitleLabel')) {
-          const client = state.currentMeta.clientName ? (state.currentMeta.clientName + ' · ') : '';
-          $('#previewSubtitleLabel').textContent = client + tpl.name + ' · ' + (isLand ? '30×20 cm' : '20×30 cm') + (state.guestName ? ' · Untuk ' + state.guestName : '');
+        if ($('#previewTitleLabel')) $('#previewTitleLabel').textContent = albumTitle;
+        if ($('#previewSubtitleLabel')) $('#previewSubtitleLabel').textContent = metaLine;
+        if ($('#previewClosingTitle')) $('#previewClosingTitle').textContent = albumTitle;
+        if ($('#previewClosingSubtitle')) {
+          $('#previewClosingSubtitle').textContent = (clientText ? 'Persembahan spesial untuk ' + clientText + '. ' : '') + 'Terima kasih telah melihat seluruh 22 halaman album ini.';
         }
-        if ($('#btnExitGuestMode')) $('#btnExitGuestMode').classList.toggle('hidden', !state.guestMode);
-        if ($('#btnPreviewSpreadToggle')) $('#btnPreviewSpreadToggle').textContent = state.previewSpread ? 'Mode Buku: ON' : 'Mode Buku: OFF';
 
         const stage = $('#previewStage');
         if (stage) {
-          const hStyle = isLand ? 'max-height:62vh;height:auto;width:100%;' : 'max-height:66vh;height:62vh;max-width:92vw;width:auto;';
-          const animCls = animatePage ? ' pv-page-enter' : '';
-          if (spreadOn) {
-            const leftIdx = state.activePageIndex % 2 === 1 ? state.activePageIndex : state.activePageIndex - 1;
-            const rightIdx = leftIdx + 1;
-            const spreadMax = isLand ? 'max-width:48%;' : 'max-width:46%;';
-            stage.innerHTML =
-              renderPageHtml(leftIdx, { template: tpl, orientation: state.orientation, sizeClass: 'rounded-l-md' + animCls, extraStyle: hStyle + spreadMax, uid: 'pv-l-' + leftIdx }) +
-              renderPageHtml(rightIdx, { template: tpl, orientation: state.orientation, sizeClass: 'rounded-r-md' + animCls, extraStyle: hStyle + spreadMax, uid: 'pv-r-' + rightIdx });
-            if ($('#previewPageCounter')) $('#previewPageCounter').textContent = 'Halaman ' + String(leftIdx + 1).padStart(2, '0') + '–' + String(rightIdx + 1).padStart(2, '0') + ' / 22';
-          } else {
-            stage.innerHTML = renderPageHtml(state.activePageIndex, {
-              template: tpl, orientation: state.orientation,
-              sizeClass: 'rounded-md ' + (isLand ? 'max-w-[780px]' : '') + animCls, extraStyle: hStyle, uid: 'pv-s-' + state.activePageIndex
+          const widthCls = isLand ? 'w-full max-w-[920px]' : 'w-full max-w-[560px]';
+          const pageBlocks = [];
+          for (let i = 0; i < 22; i++) {
+            const isCover = i === 0;
+            const sheetHtml = renderPageHtml(i, {
+              template: tpl,
+              orientation: state.orientation,
+              sizeClass: 'w-full rounded-2xl sm:rounded-3xl shadow-[0_24px_70px_rgba(0,0,0,0.62)] border border-white/10',
+              extraStyle: 'width:100%;max-width:100%;height:auto;',
+              uid: 'pv-scroll-' + i
             });
-            if ($('#previewPageCounter')) $('#previewPageCounter').textContent = 'Halaman ' + String(state.activePageIndex + 1).padStart(2, '0') + ' / 22';
+            if (isCover) {
+              pageBlocks.push(
+                '<section data-pv-page="0" class="pv-scroll-section pv-in-view relative w-full min-h-[calc(100svh-3.5rem)] flex flex-col items-center justify-center px-4 sm:px-8 py-8 sm:py-12 gap-5" style="background:radial-gradient(ellipse at 50% 25%, rgba(168,124,79,0.22), transparent 65%);">' +
+                  '<div class="text-center space-y-1.5 max-w-lg">' +
+                    '<div class="inline-flex items-center px-3 py-1 rounded-full bg-amber-200/15 border border-amber-200/30 text-amber-200 text-[10px] font-bold uppercase tracking-[0.22em]">Album Foto Online</div>' +
+                    '<h1 class="font-serif text-2xl sm:text-4xl font-bold text-amber-50 leading-tight">' + escapeHtml(albumTitle) + '</h1>' +
+                    (clientText ? '<p class="font-garamond italic text-base sm:text-lg text-amber-200/90">' + escapeHtml(clientText) + '</p>' : '') +
+                  '</div>' +
+                  '<div class="' + (isLand ? 'w-full max-w-[780px]' : 'w-full max-w-[400px]') + '">' + sheetHtml + '</div>' +
+                  '<button type="button" data-pv-jump="1" class="inline-flex flex-col items-center gap-1 text-white/75 hover:text-amber-200 text-[11px] font-semibold transition pt-1">' +
+                    '<span>Gulir ke bawah untuk membuka album</span>' +
+                    '<span class="text-lg leading-none anim-bounce-slow">↓</span>' +
+                  '</button>' +
+                '</section>'
+              );
+            } else {
+              pageBlocks.push(
+                '<section data-pv-page="' + i + '" class="pv-scroll-section w-full flex flex-col items-center px-3 sm:px-8 py-8 sm:py-14 gap-3">' +
+                  '<div class="w-full ' + widthCls + ' flex items-center justify-between text-[11px] font-mono text-white/45 px-1">' +
+                    '<span>HALAMAN ' + String(i + 1).padStart(2, '0') + ' / 22</span>' +
+                    '<span>' + escapeHtml((state.pageTexts[i] && state.pageTexts[i].title) || tpl.name) + '</span>' +
+                  '</div>' +
+                  '<div class="' + widthCls + '">' + sheetHtml + '</div>' +
+                '</section>'
+              );
+            }
           }
+          stage.innerHTML = pageBlocks.join('');
+
+          stage.querySelectorAll('[data-pv-jump]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              scrollToPreviewPage(Number(btn.dataset.pvJump) || 1);
+            });
+          });
+
+          if (previewScrollObserver) {
+            previewScrollObserver.disconnect();
+            previewScrollObserver = null;
+          }
+          const scroller = $('#viewPreview');
+          if (typeof IntersectionObserver !== 'undefined' && scroller) {
+            previewScrollObserver = new IntersectionObserver((entries) => {
+              entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                  entry.target.classList.add('pv-in-view');
+                  if (!isProgrammaticPreviewScroll) {
+                    const idx = Number(entry.target.getAttribute('data-pv-page'));
+                    if (Number.isFinite(idx)) {
+                      state.activePageIndex = idx;
+                      if ($('#previewPageCounter')) {
+                        $('#previewPageCounter').textContent = String(idx + 1).padStart(2, '0') + ' / 22';
+                      }
+                    }
+                  }
+                }
+              });
+            }, { root: scroller, threshold: 0.25 });
+            stage.querySelectorAll('[data-pv-page]').forEach((el) => previewScrollObserver.observe(el));
+          } else {
+            stage.querySelectorAll('.pv-scroll-section').forEach((el) => el.classList.add('pv-in-view'));
+          }
+          if (scroller) scroller.scrollTop = 0;
         }
-        if ($('#previewPageSlider')) $('#previewPageSlider').value = state.activePageIndex;
+        if ($('#previewPageCounter')) $('#previewPageCounter').textContent = '01 / 22';
+        updatePreviewScrollProgress();
         updateAudioUi();
         updateSlideshowUi();
       }
@@ -3915,6 +4241,8 @@
         const grid = $('#clientAlbumsGrid');
         if (!grid) return;
         updateGdriveUi();
+        renderHomeTemplatePanels();
+        void renderSavedInvitations();
         const allLocal = await idbGetAll('albums');
         const q = ($('#clientSearchInput') ? $('#clientSearchInput').value : '').trim().toLowerCase();
         const cat = $('#clientFilterCategory') ? $('#clientFilterCategory').value : 'all';
@@ -4533,6 +4861,12 @@
           const dbRes = await saveAlbumRecordAtomic(meta, state.photos, audioObj);
           if (!dbRes.ok) throw new Error(dbRes.error || 'Gagal menulis IndexedDB');
 
+          /* Deklarasi status lebih awal agar tidak terkena TDZ ReferenceError */
+          let pdfBlob = null;
+          const pdfFileName = safeBuildPdfFileName(meta);
+          let driveWarningMsg = driveAuthNote || '';
+          let uploadedItems = [];
+
           /* Sinkronkan metadata, teks, FOTO, dan LAGU ke Database Cloud Terpusat (host) */
           if (isEmbeddedInHost()) {
             setSaveProgress(10, 'Menyiapkan foto & lagu untuk Database Cloud...');
@@ -4573,10 +4907,6 @@
           }
 
           /* 1. Buat & simpan arsip PDF 22 halaman bila diminta */
-          let pdfBlob = null;
-          const pdfFileName = safeBuildPdfFileName(meta);
-          let driveWarningMsg = driveAuthNote || '';
-          let uploadedItems = [];
 
           if (wantPdf) {
             try {
@@ -4861,7 +5191,6 @@
       }
 
       function buildShareLink() {
-        const guest = ($('#shareGuestInput') ? $('#shareGuestInput').value : '').trim();
         const customHost = ($('#shareHostInput') ? $('#shareHostInput').value : '').trim();
         const code = state.currentMeta.code || 'PREVIEW';
         const tpl = getActiveTemplate();
@@ -4873,11 +5202,10 @@
           tpl: tpl.id,
           o: state.orientation,
           tr: state.audio.trackId,
-          d: state.slideshow.intervalSec,
-          g: guest
+          d: state.slideshow.intervalSec
         };
         const hash = state.currentMeta.id
-          ? ('#album=' + encodeURIComponent(code) + (guest ? '&to=' + encodeURIComponent(guest) : '') + '&lk=' + encodeBase64Url(JSON.stringify(payload)))
+          ? ('#album=' + encodeURIComponent(code) + '&lk=' + encodeBase64Url(JSON.stringify(payload)))
           : ('#lk=' + encodeBase64Url(JSON.stringify(payload)));
 
         if (customHost) {
@@ -4897,7 +5225,7 @@
         if (window.QRCode) {
           if (url.length < 1800) {
             try {
-              new window.QRCode(qrBox, { text: url, width: 128, height: 128, colorDark: '#1F1B18', colorLight: '#FFFFFF' });
+              new window.QRCode(qrBox, { text: url, width: 112, height: 112, colorDark: '#1F1B18', colorLight: '#FFFFFF' });
             } catch (e) {
               qrBox.textContent = 'QR siap saat URL lebih singkat';
             }
@@ -4915,21 +5243,44 @@
         }
       }
 
-      function refreshShareModal() {
+      let currentShareThumbDataUrl = '';
+      async function refreshShareModal() {
         const built = buildShareLink();
         if ($('#shareUrlOutput')) $('#shareUrlOutput').value = built.url;
         if ($('#shareCodePill')) $('#shareCodePill').textContent = state.currentMeta.code ? ('Kode: ' + state.currentMeta.code) : 'Belum disimpan';
-        if ($('#shareLinkTypeLabel')) $('#shareLinkTypeLabel').textContent = built.isRealHost ? 'Tautan Siap Dibagikan' : 'Tautan Sementara (Lokal/Preview)';
+        if ($('#shareLinkTypeLabel')) $('#shareLinkTypeLabel').textContent = built.isRealHost ? 'Tautan Siap Kirim ke Klien' : 'Tautan Sementara (Lokal/Preview)';
         if ($('#shareEnvWarning')) $('#shareEnvWarning').classList.toggle('hidden', built.isRealHost);
+
+        // Update WhatsApp link preview thumbnail card
+        const albumTitle = state.currentMeta.title || 'Album Foto Online';
+        const clientName = state.currentMeta.clientName || '';
+        if ($('#shareWaTitle')) $('#shareWaTitle').textContent = albumTitle + (clientName ? ' — ' + clientName : '');
+        if ($('#shareWaDesc')) $('#shareWaDesc').textContent = 'Album foto kolase 22 halaman (' + getActiveTemplate().name + ') lengkap dengan musik pilihan.';
+        try {
+          const parsedUrl = new URL(built.url);
+          if ($('#shareWaDomain')) $('#shareWaDomain').textContent = parsedUrl.host;
+        } catch (e) {
+          if ($('#shareWaDomain')) $('#shareWaDomain').textContent = 'lim-lumina-studio';
+        }
+        const cover = state.photos[0];
+        if (cover && cover.src) {
+          currentShareThumbDataUrl = await createCoverThumbDataUrl(cover) || cover.src;
+          if ($('#shareWaThumbImg')) { $('#shareWaThumbImg').src = currentShareThumbDataUrl; $('#shareWaThumbImg').classList.remove('hidden'); }
+          if ($('#shareWaThumbFallback')) $('#shareWaThumbFallback').classList.add('hidden');
+        } else {
+          currentShareThumbDataUrl = '';
+          if ($('#shareWaThumbImg')) $('#shareWaThumbImg').classList.add('hidden');
+          if ($('#shareWaThumbFallback')) $('#shareWaThumbFallback').classList.remove('hidden');
+        }
+
         renderShareQrCode(built.url, 0);
       }
 
       function openShareModal() {
         stopSlideshow();
         if ($('#shareHostInput')) $('#shareHostInput').value = state.hostingBaseUrl || '';
-        if ($('#shareGuestInput')) $('#shareGuestInput').value = state.guestName || '';
         if ($('#shareAlbumSubtitle')) $('#shareAlbumSubtitle').textContent = (state.currentMeta.title || 'Cerita Indah Kita') + (state.currentMeta.clientName ? ' — ' + state.currentMeta.clientName : '');
-        refreshShareModal();
+        void refreshShareModal();
         if ($('#shareModal')) $('#shareModal').classList.remove('hidden');
       }
 
@@ -5090,8 +5441,7 @@
 
       async function exportStandaloneInvitationHTML() {
         const qualityMode = $('#standaloneQualitySelect') ? $('#standaloneQualitySelect').value : 'standard';
-        showToast('Membuat file undangan mandiri (.html)...', 'info');
-        const guest = ($('#shareGuestInput') ? $('#shareGuestInput').value : '').trim();
+        showToast('Membuat file album mandiri (.html)...', 'info');
         const built = await buildStandaloneInvitationBlob({
           meta: state.currentMeta,
           photos: state.photos,
@@ -5104,9 +5454,9 @@
           pageTexts: state.pageTexts,
           trackId: state.audio.trackId,
           qualityMode,
-          guestName: guest
+          guestName: ''
         });
-        const fn = (state.currentMeta.code || 'lumina') + '-' + (state.currentMeta.title || 'undangan').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 28) + '.html';
+        const fn = (state.currentMeta.code || 'lumina') + '-' + (state.currentMeta.title || 'album').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 28) + '.html';
         downloadBlobFile(built.blob, fn);
         showToast('File mandiri (' + formatBytes(built.blob.size) + ') berhasil diunduh!', 'success');
       }
@@ -5140,12 +5490,17 @@
         const rawHash = window.location.hash || '';
         if (!rawHash || rawHash.length < 4) return;
         const params = new URLSearchParams(rawHash.slice(1));
+        const invId = params.get('inv');
+        if (invId) {
+          const guest = params.get('to') || '';
+          await openIncomingInvitation(invId, guest);
+          return;
+        }
         const albumCode = params.get('album');
-        const guest = params.get('to') || '';
         const lkRaw = params.get('lk');
         if (!albumCode && !lkRaw) return;
 
-        state.guestName = guest;
+        state.guestName = '';
         let parsed = null;
         if (lkRaw) {
           try {
@@ -5550,9 +5905,8 @@
           if (state.slideshow.isPlaying) scheduleSlideshowTimer();
         });
         on('#btnPreviewAutoPlay', 'click', toggleSlideshow);
-
-        /* Preview Navigation + Touch Swipe + Keyboard */
-        on('#btnPreviewSpreadToggle', 'click', () => { state.previewSpread = !state.previewSpread; renderPreviewView(false); });
+        on('#btnPreviewScrollTop', 'click', () => scrollToPreviewPage(0));
+        on('#btnPreviewShareFooter', 'click', openShareModal);
         on('#btnPreviewShare', 'click', openShareModal);
         on('#btnExitGuestMode', 'click', () => {
           stopSlideshow();
@@ -5560,37 +5914,66 @@
           document.body.classList.remove('guest-mode');
           switchView('search');
         });
-        on('#btnPrevPreview', 'click', () => stepPreviewPage(-1));
-        on('#btnNextPreview', 'click', () => stepPreviewPage(1));
-        on('#btnStagePrev', 'click', () => stepPreviewPage(-1));
-        on('#btnStageNext', 'click', () => stepPreviewPage(1));
-        on('#previewPageSlider', 'input', (e) => {
-          state.activePageIndex = parseNumOr(e.target.value, 0);
-          renderPreviewView(true);
-          if (state.slideshow.isPlaying) scheduleSlideshowTimer();
-        });
-
-        let touchStartX = 0;
-        const swipeArea = $('#previewSwipeArea');
-        if (swipeArea) {
-          swipeArea.addEventListener('touchstart', (e) => {
-            if (e.changedTouches && e.changedTouches[0]) touchStartX = e.changedTouches[0].clientX;
+        const pvScroller = $('#viewPreview');
+        if (pvScroller) {
+          pvScroller.addEventListener('scroll', updatePreviewScrollProgress, { passive: true });
+          pvScroller.addEventListener('wheel', () => {
+            if (state.slideshow.isPlaying) { state.slideshow.enabled = false; stopSlideshow(); }
           }, { passive: true });
-          swipeArea.addEventListener('touchend', (e) => {
-            if (!e.changedTouches || !e.changedTouches[0]) return;
-            const dx = e.changedTouches[0].clientX - touchStartX;
-            if (Math.abs(dx) > 45) {
-              stepPreviewPage(dx < 0 ? 1 : -1);
-            }
+          pvScroller.addEventListener('touchmove', () => {
+            if (state.slideshow.isPlaying) { state.slideshow.enabled = false; stopSlideshow(); }
           }, { passive: true });
         }
 
         document.addEventListener('keydown', (e) => {
           if (state.view !== 'preview') return;
           if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
-          if (e.key === 'ArrowRight') stepPreviewPage(1);
-          else if (e.key === 'ArrowLeft') stepPreviewPage(-1);
+          if (e.key === 'ArrowDown' || e.key === 'ArrowRight') stepPreviewPage(1);
+          else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') stepPreviewPage(-1);
           else if (e.key === ' ') { e.preventDefault(); toggleSlideshow(); }
+          else if (e.key === 'Escape') { stopSlideshow(); switchView('search'); }
+        });
+
+        /* Filter Template Album Online di Beranda */
+        $$('.home-tpl-filter-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.homeTemplateFilter = btn.dataset.homeTplFilter || 'all';
+            renderHomeTemplatePanels();
+          });
+        });
+
+        /* Tombol Undangan Online di Beranda & Modal */
+        on('#btnCreateInvitationHome', 'click', () => openInvitationEditor(null, null));
+        on('#btnOpenInvTemplatesBtn', 'click', () => openInvitationEditor(null, null));
+        on('#btnInvUploadCover', 'click', () => { const inp = $('#invCoverFileInput'); if (inp) { inp.value = ''; inp.click(); } });
+        on('#invCoverFileInput', 'change', handleInvitationCoverFile);
+        on('#btnInvRemoveCover', 'click', () => { state.invCoverDataUrl = ''; renderInvitationMiniPreview(); });
+        on('#btnInvSave', 'click', () => saveCurrentInvitation(false));
+        on('#btnInvSaveAndShare', 'click', () => saveCurrentInvitation(true));
+        on('#btnInvPreviewFull', 'click', () => openInvitationFullPreview(readInvitationFormObject(), ''));
+        on('#btnInvPreviewClose', 'click', () => {
+          const ov = $('#invitationPreviewOverlay');
+          if (ov) ov.classList.add('hidden');
+        });
+        on('#btnInvPreviewMusic', 'click', toggleMusic);
+        on('#btnInvPreviewShare', 'click', () => {
+          if (state.previewInvitationObj) openInvitationShareModal(state.previewInvitationObj);
+        });
+        on('#invShareGuestInput', 'input', refreshInvitationShareUrl);
+        on('#btnCopyInvShareUrl', 'click', () => copyToClipboard($('#invShareUrlOutput') ? $('#invShareUrlOutput').value : ''));
+        on('#btnShareInvWa', 'click', () => {
+          const url = $('#invShareUrlOutput') ? $('#invShareUrlOutput').value : '';
+          const guest = ($('#invShareGuestInput') ? $('#invShareGuestInput').value : '').trim();
+          const obj = state.previewInvitationObj || readInvitationFormObject();
+          const msg = (guest ? 'Kepada Yth. ' + guest + ',\n\n' : '') +
+            'Tanpa mengurangi rasa hormat, kami mengundang Anda untuk hadir di acara:\n*' +
+            (obj.title || 'Undangan Spesial') + '* — ' + (obj.coupleNames || '') +
+            '\n\nBuka undangan digital:\n' + url;
+          window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+        });
+        ['#invTitle', '#invCoupleNames', '#invEventDate', '#invVenueName', '#invCategory', '#invQuote'].forEach((sel) => {
+          on(sel, 'input', renderInvitationMiniPreview);
+          on(sel, 'change', renderInvitationMiniPreview);
         });
 
         /* Pencarian Album Klien */
@@ -5601,16 +5984,15 @@
         on('#btnSeedDemoClients', 'click', seedDemoClientAlbums);
         on('#btnSearchSaveNew', 'click', openSaveModal);
 
-        /* Save & Share Modal */
+        /* Save & Share Modal (Kirim ke Klien) */
         on('#btnConfirmSaveAlbum', 'click', () => executeSaveAlbum(false, false));
         on('#btnConfirmSaveNew', 'click', () => executeSaveAlbum(true, false));
         on('#btnSaveAndShare', 'click', () => executeSaveAlbum(false, true));
 
-        on('#shareGuestInput', 'input', refreshShareModal);
         on('#shareHostInput', 'input', (e) => {
           state.hostingBaseUrl = e.target.value.trim();
           lsSet('lumina_hosting_url', state.hostingBaseUrl);
-          refreshShareModal();
+          void refreshShareModal();
         });
         on('#btnCopyShareUrl', 'click', () => copyToClipboard($('#shareUrlOutput') ? $('#shareUrlOutput').value : ''));
         on('#btnDownloadQr', 'click', () => {
@@ -5621,24 +6003,51 @@
             showToast('QR belum tersedia untuk diunduh.', 'info');
           }
         });
+        on('#btnDownloadWaThumb', 'click', () => {
+          if (currentShareThumbDataUrl) {
+            const blob = dataUrlToBlob(currentShareThumbDataUrl);
+            if (blob) {
+              downloadBlobFile(blob, (state.currentMeta.code || 'album') + '-thumbnail.jpg');
+              showToast('Thumbnail sampul diunduh — siap lampirkan di WhatsApp!', 'success');
+              return;
+            }
+          }
+          showToast('Belum ada foto sampul di halaman 1.', 'info');
+        });
         on('#btnShareWhatsApp', 'click', () => {
           const url = $('#shareUrlOutput') ? $('#shareUrlOutput').value : '';
-          const guest = ($('#shareGuestInput') ? $('#shareGuestInput').value : '').trim();
-          const msg = (guest ? 'Kepada Yth. ' + guest + ',\n\n' : '') +
-            'Silakan buka album kolase "' + (state.currentMeta.title || 'Lim Lumina Studio') + '"' +
-            (state.currentMeta.code ? ' (Kode: ' + state.currentMeta.code + ')' : '') + ':\n' + url;
+          const title = state.currentMeta.title || 'Album Foto Online';
+          const client = state.currentMeta.clientName || '';
+          const msg = 'Halo' + (client ? ' ' + client : '') + ',\n\n' +
+            'Berikut tautan album foto online *' + title + '*' +
+            (state.currentMeta.code ? ' (Kode: ' + state.currentMeta.code + ')' : '') +
+            ' lengkap dengan musik pilihan:\n' + url;
           window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
         });
         on('#btnNativeShare', 'click', async () => {
           const url = $('#shareUrlOutput') ? $('#shareUrlOutput').value : '';
+          const title = state.currentMeta.title || 'Lim Lumina Studio';
+          const shareText = 'Album Foto Online — ' + title + '\n' + url;
           if (navigator.share) {
-            try { await navigator.share({ title: state.currentMeta.title || 'Lim Lumina Studio', text: 'Undangan Album Kolase Online', url }); } catch (e) {}
+            try {
+              if (currentShareThumbDataUrl && navigator.canShare) {
+                const thumbBlob = dataUrlToBlob(currentShareThumbDataUrl);
+                if (thumbBlob) {
+                  const file = new File([thumbBlob], (state.currentMeta.code || 'album') + '-cover.jpg', { type: 'image/jpeg' });
+                  if (navigator.canShare({ files: [file] })) {
+                    await navigator.share({ title, text: shareText, url, files: [file] });
+                    return;
+                  }
+                }
+              }
+              await navigator.share({ title, text: 'Album Foto Online — ' + title, url });
+            } catch (e) {}
           } else {
             copyToClipboard(url);
           }
         });
         on('#btnPreviewGuestFromShare', 'click', () => {
-          state.guestName = ($('#shareGuestInput') ? $('#shareGuestInput').value : '').trim();
+          state.guestName = '';
           if ($('#shareModal')) $('#shareModal').classList.add('hidden');
           openInvitationSplash();
         });
@@ -5761,19 +6170,19 @@
             try { rawSrc = await blobToDataUrl(p.blob); } catch (e) { rawSrc = ''; }
           }
           if (!rawSrc) continue;
-          let compressed = await recompressDataUrlForStandalone(rawSrc, 820, 0.72);
-          if (!compressed || !compressed.src) continue;
-          if (compressed.src.length > 440000) {
-            compressed = await recompressDataUrlForStandalone(rawSrc, 640, 0.6);
+          let compressedSrc = await recompressDataUrlForStandalone(rawSrc, 820, 0.72);
+          if (typeof compressedSrc !== 'string' || !compressedSrc) continue;
+          if (compressedSrc.length > 440000) {
+            compressedSrc = await recompressDataUrlForStandalone(rawSrc, 640, 0.6);
           }
-          if (!compressed || !compressed.src || compressed.src.length > 475000) continue;
+          if (typeof compressedSrc !== 'string' || !compressedSrc || compressedSrc.length > 475000) continue;
           const rot = (p.rotation === 90 || p.rotation === 180 || p.rotation === 270) ? p.rotation : 0;
           const fit = (p.fitModeOverride === 'adaptive' || p.fitModeOverride === 'contain' || p.fitModeOverride === 'cover') ? p.fitModeOverride : '';
           out.push({
             slotIndex: i,
-            src: compressed.src,
-            width: Math.max(1, Math.min(8000, Math.round(compressed.width || p.width || 800))),
-            height: Math.max(1, Math.min(8000, Math.round(compressed.height || p.height || 600))),
+            src: compressedSrc,
+            width: Math.max(1, Math.min(8000, Math.round(p.width || 800))),
+            height: Math.max(1, Math.min(8000, Math.round(p.height || 600))),
             zoom: Math.max(0.5, Math.min(5, Number(p.zoom) || 1)),
             posX: Math.max(0, Math.min(100, Number.isFinite(Number(p.posX)) ? Number(p.posX) : 50)),
             posY: Math.max(0, Math.min(100, Number.isFinite(Number(p.posY)) ? Number(p.posY) : 50)),
@@ -5810,7 +6219,7 @@
           const timer = setTimeout(() => {
             pendingCloudSaves.delete(payload.id);
             resolve({ ok: false, error: 'Waktu unggah Cloud habis. Periksa koneksi internet.' });
-          }, 45000);
+          }, 90000);
           pendingCloudSaves.set(payload.id, (res) => {
             clearTimeout(timer);
             resolve(res);
@@ -5939,6 +6348,381 @@
         showToast('Album "' + (album.title || album.code) + '" dimuat lengkap dari Cloud!', 'success');
       }
 
+      /* -------------------------------------------------------
+       * 20. FITUR UNDANGAN ONLINE & PANEL TEMPLATE BERANDA
+       * ------------------------------------------------------- */
+      const INVITATION_TEMPLATES = [
+        { id: 'ivory-royal', name: 'Ivory Royal', tag: 'Klasik', bg: '#FBF7F0', cardBg: '#FFFFFF', fg: '#231F1C', accent: '#A87C4F', muted: '#7A6D61', border: '#E4D8C6', motif: '✦' },
+        { id: 'emerald-heritage', name: 'Emerald Royal', tag: 'Mewah', bg: '#0F2922', cardBg: '#16382E', fg: '#F5EFE3', accent: '#D8B46A', muted: '#C3CFC9', border: '#2E584B', motif: '◈' },
+        { id: 'dusty-rose', name: 'Dusty Rose', tag: 'Romantis', bg: '#FBF2F2', cardBg: '#FFFFFF', fg: '#3A2326', accent: '#BA6F78', muted: '#85666A', border: '#EAD2D5', motif: '✿' },
+        { id: 'noir-gold', name: 'Noir Gold', tag: 'Gala', bg: '#161413', cardBg: '#23201E', fg: '#F7F1E5', accent: '#D8AF63', muted: '#B8ADA0', border: '#3E362E', motif: '❖' },
+        { id: 'terracotta-rustic', name: 'Terracotta', tag: 'Rustic', bg: '#F7EFE8', cardBg: '#FFFBF7', fg: '#3B281E', accent: '#B86443', muted: '#7D6153', border: '#E4CBB8', motif: '❋' },
+        { id: 'sage-garden', name: 'Sage Garden', tag: 'Minimal', bg: '#EFF4EE', cardBg: '#FFFFFF', fg: '#233126', accent: '#5D7D63', muted: '#667568', border: '#CFDCD0', motif: '❀' }
+      ];
+
+      function getInvTemplate(id) {
+        return INVITATION_TEMPLATES.find((t) => t.id === id) || INVITATION_TEMPLATES[0];
+      }
+
+      const pendingInvSaves = new Map();
+      const pendingInvLoads = new Map();
+
+      function renderHomeTemplatePanels() {
+        // 1. Panel Template Album Online (20 desain terpisah)
+        $$('.home-tpl-filter-btn').forEach((btn) => {
+          const act = btn.dataset.homeTplFilter === state.homeTemplateFilter;
+          btn.className = 'home-tpl-filter-btn px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition ' +
+            (act ? 'bg-studio-ink text-white border-studio-ink' : 'bg-white text-studio-muted border-studio-line hover:border-studio-accent');
+        });
+        const albGrid = $('#homeAlbumTemplatesGrid');
+        if (albGrid) {
+          const list = TEMPLATES.filter((t) => {
+            if (state.homeTemplateFilter === 'classic') return !t.textured;
+            if (state.homeTemplateFilter === 'textured') return Boolean(t.textured);
+            return true;
+          });
+          albGrid.innerHTML = list.map((t) => {
+            return '<button data-home-pick-album-tpl="' + t.id + '" type="button" class="group text-left rounded-2xl bg-white border border-studio-line hover:border-studio-accent overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">' +
+              '<div class="p-3 flex items-center justify-center" style="background:' + t.soft + '">' +
+                '<div class="aspect-[2/3] w-16 rounded-md shadow border border-black/10 p-1.5 flex flex-col justify-between ' + (t.paperClass || '') + '" style="background-color:' + t.bg + ';color:' + t.fg + '">' +
+                  '<div class="text-[5px] font-mono opacity-60 text-right">22 HAL</div>' +
+                  '<div class="text-center"><div class="w-4 h-[1px] mx-auto mb-0.5" style="background:' + t.accent + '"></div><div class="text-[7px] font-bold leading-tight truncate" style="font-family:' + t.fontHead + '">' + escapeHtml(t.name.split(' ')[0]) + '</div></div>' +
+                  '<div class="text-[4.5px] text-center opacity-50">60 FOTO</div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="p-2.5 space-y-0.5">' +
+                '<div class="font-serif text-xs font-bold text-studio-ink truncate group-hover:text-studio-accent transition">' + escapeHtml(t.name) + '</div>' +
+                '<div class="text-[10px] text-studio-muted truncate">' + escapeHtml(t.textured ? (t.textureLabel || t.tag) : t.tag) + '</div>' +
+              '</div>' +
+            '</button>';
+          }).join('');
+          albGrid.querySelectorAll('[data-home-pick-album-tpl]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              resetEditorForNewAlbum();
+              state.activeTemplateId = btn.dataset.homePickAlbumTpl;
+              state.editorTemplatePickerOpen = false;
+              switchView('editor');
+              showToast('Template album "' + getActiveTemplate().name + '" siap digunakan!', 'success');
+            });
+          });
+        }
+
+        // 2. Panel Template Undangan Online (6 desain terpisah)
+        const invGrid = $('#homeInvitationTemplatesGrid');
+        if (invGrid) {
+          invGrid.innerHTML = INVITATION_TEMPLATES.map((t) => {
+            return '<button data-home-pick-inv-tpl="' + t.id + '" type="button" class="group text-left rounded-2xl overflow-hidden border shadow-sm hover:shadow-lg transition flex flex-col bg-white" style="border-color:' + t.border + '">' +
+              '<div class="aspect-[3/4] w-full p-3 flex flex-col items-center justify-between text-center" style="background:' + t.bg + ';color:' + t.fg + '">' +
+                '<div class="text-[8px] uppercase tracking-[0.18em] font-semibold" style="color:' + t.accent + '">' + escapeHtml(t.tag) + '</div>' +
+                '<div class="space-y-1">' +
+                  '<div class="text-lg leading-none" style="color:' + t.accent + '">' + t.motif + '</div>' +
+                  '<div class="font-serif text-xs font-bold leading-tight">' + escapeHtml(t.name) + '</div>' +
+                  '<div class="w-6 h-[1px] mx-auto" style="background:' + t.accent + '"></div>' +
+                '</div>' +
+                '<div class="px-2 py-0.5 rounded-full text-[8px] font-semibold" style="background:' + t.accent + ';color:' + (t.bg === '#0F2922' || t.bg === '#161413' ? '#161413' : '#FFFFFF') + '">Pakai Desain</div>' +
+              '</div>' +
+            '</button>';
+          }).join('');
+          invGrid.querySelectorAll('[data-home-pick-inv-tpl]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              openInvitationEditor(null, btn.dataset.homePickInvTpl);
+            });
+          });
+        }
+      }
+
+      function renderInvEditorTplPicker() {
+        const box = $('#invEditorTplPicker');
+        if (!box) return;
+        box.innerHTML = INVITATION_TEMPLATES.map((t) => {
+          const act = state.activeInvitationTpl === t.id;
+          return '<button data-inv-tpl="' + t.id + '" type="button" class="p-2 rounded-xl border text-center transition ' + (act ? 'ring-2 ring-studio-accent border-studio-accent' : 'border-studio-line hover:border-studio-accent') + '" style="background:' + t.bg + ';color:' + t.fg + '">' +
+            '<div class="text-sm leading-none mb-0.5" style="color:' + t.accent + '">' + t.motif + '</div>' +
+            '<div class="text-[10px] font-bold truncate">' + escapeHtml(t.name) + '</div>' +
+          '</button>';
+        }).join('');
+        box.querySelectorAll('[data-inv-tpl]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeInvitationTpl = btn.dataset.invTpl;
+            renderInvEditorTplPicker();
+            renderInvitationMiniPreview();
+          });
+        });
+      }
+
+      function readInvitationFormObject() {
+        const existingId = state.activeInvitationId || ('inv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+        return {
+          id: existingId,
+          code: 'INV-' + new Date().getFullYear() + '-' + String(Math.floor(1000 + Math.random() * 9000)),
+          templateId: state.activeInvitationTpl || 'ivory-royal',
+          category: $('#invCategory') ? $('#invCategory').value : 'Pernikahan',
+          title: ($('#invTitle') ? $('#invTitle').value : '').trim() || 'Undangan Spesial',
+          coupleNames: ($('#invCoupleNames') ? $('#invCoupleNames').value : '').trim() || 'Nama Utama',
+          parentsInfo: ($('#invParentsInfo') ? $('#invParentsInfo').value : '').trim(),
+          eventDateText: ($('#invEventDate') ? $('#invEventDate').value : '').trim(),
+          session1Title: ($('#invSession1Title') ? $('#invSession1Title').value : '').trim() || 'Akad / Pemberkatan',
+          session1Time: ($('#invSession1Time') ? $('#invSession1Time').value : '').trim(),
+          session2Title: ($('#invSession2Title') ? $('#invSession2Title').value : '').trim() || 'Resepsi',
+          session2Time: ($('#invSession2Time') ? $('#invSession2Time').value : '').trim(),
+          venueName: ($('#invVenueName') ? $('#invVenueName').value : '').trim(),
+          venueAddress: ($('#invVenueAddress') ? $('#invVenueAddress').value : '').trim(),
+          mapsUrl: ($('#invMapsUrl') ? $('#invMapsUrl').value : '').trim(),
+          quoteText: ($('#invQuote') ? $('#invQuote').value : '').trim(),
+          giftBank: ($('#invGiftBank') ? $('#invGiftBank').value : '').trim(),
+          giftAccount: ($('#invGiftAccount') ? $('#invGiftAccount').value : '').trim(),
+          giftHolder: ($('#invGiftHolder') ? $('#invGiftHolder').value : '').trim(),
+          trackId: $('#invTrackSelect') ? $('#invTrackSelect').value : 'ivory-waltz',
+          coverDataUrl: state.invCoverDataUrl || '',
+          isShared: true,
+          updatedAt: Date.now()
+        };
+      }
+
+      function renderInvitationMiniPreview() {
+        const box = $('#invLiveMiniPreview');
+        if (!box) return;
+        const t = getInvTemplate(state.activeInvitationTpl);
+        const obj = readInvitationFormObject();
+        box.style.background = t.bg;
+        box.style.color = t.fg;
+        box.style.borderColor = t.border;
+        box.innerHTML =
+          '<div class="text-[10px] uppercase tracking-[0.2em] font-bold" style="color:' + t.accent + '">' + escapeHtml(obj.category) + '</div>' +
+          (obj.coverDataUrl
+            ? '<img src="' + obj.coverDataUrl + '" alt="Sampul" class="w-28 h-36 object-cover rounded-t-full border-2 shadow-md" style="border-color:' + t.accent + '" />'
+            : '<div class="text-3xl leading-none" style="color:' + t.accent + '">' + t.motif + '</div>') +
+          '<div class="space-y-1">' +
+            '<div class="text-[11px]" style="color:' + t.muted + '">' + escapeHtml(obj.title) + '</div>' +
+            '<div class="font-serif text-xl font-bold leading-snug">' + escapeHtml(obj.coupleNames) + '</div>' +
+            (obj.eventDateText ? '<div class="text-[11px] font-semibold" style="color:' + t.accent + '">' + escapeHtml(obj.eventDateText) + '</div>' : '') +
+            (obj.venueName ? '<div class="text-[10px]" style="color:' + t.muted + '">' + escapeHtml(obj.venueName) + '</div>' : '') +
+          '</div>';
+      }
+
+      function openInvitationEditor(invObj, templateId) {
+        state.activeInvitationId = invObj && invObj.id ? invObj.id : null;
+        state.activeInvitationTpl = (invObj && invObj.templateId) || templateId || 'ivory-royal';
+        state.invCoverDataUrl = (invObj && invObj.coverDataUrl) || '';
+        const setVal = (sel, v) => { if ($(sel)) $(sel).value = v || ''; };
+        setVal('#invCategory', (invObj && invObj.category) || 'Pernikahan');
+        setVal('#invTitle', (invObj && invObj.title) || 'Undangan Pernikahan');
+        setVal('#invCoupleNames', (invObj && invObj.coupleNames) || '');
+        setVal('#invEventDate', (invObj && invObj.eventDateText) || '');
+        setVal('#invParentsInfo', (invObj && invObj.parentsInfo) || '');
+        setVal('#invSession1Title', (invObj && invObj.session1Title) || 'Akad / Pemberkatan');
+        setVal('#invSession1Time', (invObj && invObj.session1Time) || '');
+        setVal('#invSession2Title', (invObj && invObj.session2Title) || 'Resepsi');
+        setVal('#invSession2Time', (invObj && invObj.session2Time) || '');
+        setVal('#invVenueName', (invObj && invObj.venueName) || '');
+        setVal('#invVenueAddress', (invObj && invObj.venueAddress) || '');
+        setVal('#invMapsUrl', (invObj && invObj.mapsUrl) || '');
+        setVal('#invQuote', (invObj && invObj.quoteText) || 'Dengan memohon rahmat dan ridho-Nya, kami bermaksud mengundang Bapak/Ibu/Saudara/i untuk hadir dalam acara spesial kami.');
+        setVal('#invGiftBank', (invObj && invObj.giftBank) || '');
+        setVal('#invGiftAccount', (invObj && invObj.giftAccount) || '');
+        setVal('#invGiftHolder', (invObj && invObj.giftHolder) || '');
+        setVal('#invTrackSelect', (invObj && invObj.trackId) || 'ivory-waltz');
+        if ($('#invSaveNotice')) $('#invSaveNotice').classList.add('hidden');
+        renderInvEditorTplPicker();
+        renderInvitationMiniPreview();
+        if ($('#invitationEditorModal')) $('#invitationEditorModal').classList.remove('hidden');
+      }
+
+      async function handleInvitationCoverFile(e) {
+        const file = e.target && e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await blobToDataUrl(file);
+          let small = await recompressDataUrlForStandalone(dataUrl, 760, 0.76);
+          if (small && small.length > 320000) small = await recompressDataUrlForStandalone(dataUrl, 600, 0.65);
+          state.invCoverDataUrl = small || '';
+          renderInvitationMiniPreview();
+        } catch (err) {
+          showToast('Gagal memuat foto sampul.', 'error');
+        }
+      }
+
+      function saveInvitationToCloudAndWait(payload) {
+        return new Promise((resolve) => {
+          if (!isEmbeddedInHost()) { resolve({ ok: false, error: 'Mode lokal.' }); return; }
+          const timer = setTimeout(() => {
+            pendingInvSaves.delete(payload.id);
+            resolve({ ok: false, error: 'Waktu unggah habis.' });
+          }, 30000);
+          pendingInvSaves.set(payload.id, (res) => { clearTimeout(timer); resolve(res); });
+          try {
+            window.parent.postMessage({ type: 'LUMINA_CLOUD_SAVE_INVITATION', payload }, window.location.origin);
+          } catch (e) {
+            clearTimeout(timer);
+            pendingInvSaves.delete(payload.id);
+            resolve({ ok: false, error: 'Gagal mengirim ke Cloud.' });
+          }
+        });
+      }
+
+      function requestCloudInvitation(invitationId) {
+        return new Promise((resolve) => {
+          if (!isEmbeddedInHost()) { resolve(null); return; }
+          const requestId = 'invreq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+          const timer = setTimeout(() => { pendingInvLoads.delete(requestId); resolve(null); }, 12000);
+          pendingInvLoads.set(requestId, (inv) => { clearTimeout(timer); resolve(inv || null); });
+          try {
+            window.parent.postMessage({ type: 'LUMINA_CLOUD_REQUEST_INVITATION', requestId, invitationId }, window.location.origin);
+          } catch (e) {
+            clearTimeout(timer);
+            pendingInvLoads.delete(requestId);
+            resolve(null);
+          }
+        });
+      }
+
+      async function saveCurrentInvitation(openShareAfter) {
+        const notice = $('#invSaveNotice');
+        const obj = readInvitationFormObject();
+        if (!($('#invCoupleNames') ? $('#invCoupleNames').value : '').trim()) {
+          if (notice) { notice.className = 'p-3 rounded-xl text-[11px] bg-red-50 border border-red-200 text-red-700'; notice.textContent = 'Nama Mempelai / Utama wajib diisi.'; notice.classList.remove('hidden'); }
+          return;
+        }
+        state.activeInvitationId = obj.id;
+        await idbPut('invitations', obj);
+        let cloudMsg = 'Tersimpan di perangkat.';
+        if (isEmbeddedInHost()) {
+          const res = await saveInvitationToCloudAndWait(obj);
+          cloudMsg = res.ok ? 'Tersimpan di Perangkat & Database Cloud!' : ('Tersimpan lokal (' + (res.error || 'Cloud gagal') + ')');
+        }
+        showToast(cloudMsg, 'success');
+        if (notice) {
+          notice.className = 'p-3 rounded-xl text-[11px] bg-emerald-50 border border-emerald-200 text-emerald-800';
+          notice.textContent = cloudMsg;
+          notice.classList.remove('hidden');
+        }
+        void renderSavedInvitations();
+        if (openShareAfter) {
+          if ($('#invitationEditorModal')) $('#invitationEditorModal').classList.add('hidden');
+          openInvitationShareModal(obj);
+        }
+      }
+
+      function openInvitationFullPreview(invObj, guestName) {
+        if (!invObj) return;
+        state.previewInvitationObj = invObj;
+        const t = getInvTemplate(invObj.templateId);
+        const overlay = $('#invitationPreviewOverlay');
+        const content = $('#invPreviewContent');
+        if (!overlay || !content) return;
+        state.audio.trackId = invObj.trackId || 'ivory-waltz';
+        setCustomAudioBlob(null, '');
+        const btnBg = t.accent;
+        const btnFg = (t.bg === '#0F2922' || t.bg === '#161413') ? '#161413' : '#FFFFFF';
+        content.style.background = t.bg;
+        content.style.color = t.fg;
+        content.innerHTML =
+          '<section class="min-h-screen flex flex-col items-center justify-center px-6 py-16 text-center space-y-6">' +
+            '<div class="text-[11px] uppercase tracking-[0.28em] font-bold" style="color:' + t.accent + '">' + escapeHtml(invObj.category || 'Undangan Digital') + '</div>' +
+            (guestName ? '<div class="space-y-0.5"><div class="text-[11px]" style="color:' + t.muted + '">Kepada Yth.</div><div class="font-garamond italic text-2xl font-bold">' + escapeHtml(guestName) + '</div></div>' : '') +
+            (invObj.coverDataUrl
+              ? '<img src="' + invObj.coverDataUrl + '" alt="Sampul" class="w-48 h-64 sm:w-56 sm:h-72 object-cover rounded-t-full border-4 shadow-2xl" style="border-color:' + t.accent + '" />'
+              : '<div class="text-5xl" style="color:' + t.accent + '">' + t.motif + '</div>') +
+            '<div class="space-y-2 max-w-lg">' +
+              '<div class="text-xs uppercase tracking-[0.18em]" style="color:' + t.muted + '">' + escapeHtml(invObj.title || '') + '</div>' +
+              '<h1 class="font-serif text-4xl sm:text-5xl font-bold leading-tight">' + escapeHtml(invObj.coupleNames || '') + '</h1>' +
+              (invObj.eventDateText ? '<div class="text-sm font-semibold pt-1" style="color:' + t.accent + '">' + escapeHtml(invObj.eventDateText) + '</div>' : '') +
+            '</div>' +
+            '<div class="pt-4 flex flex-col items-center gap-1 text-xs font-semibold anim-bounce-slow" style="color:' + t.accent + '"><span>Gulir ke bawah</span><span class="text-lg">↓</span></div>' +
+          '</section>' +
+          '<section class="max-w-xl mx-auto px-5 py-12 space-y-6 text-center">' +
+            (invObj.quoteText ? '<blockquote class="p-6 rounded-3xl border italic font-garamond text-lg sm:text-xl leading-relaxed shadow-sm" style="background:' + t.cardBg + ';border-color:' + t.border + '">“' + escapeHtml(invObj.quoteText) + '”</blockquote>' : '') +
+            (invObj.parentsInfo ? '<div class="p-5 rounded-3xl border space-y-1.5" style="background:' + t.cardBg + ';border-color:' + t.border + '"><div class="text-[10px] uppercase tracking-[0.2em] font-bold" style="color:' + t.accent + '">Dengan Hormat</div><p class="text-sm leading-relaxed">' + escapeHtml(invObj.parentsInfo) + '</p></div>' : '') +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+              '<div class="p-5 rounded-3xl border space-y-1" style="background:' + t.cardBg + ';border-color:' + t.border + '"><div class="text-[10px] uppercase tracking-[0.2em] font-bold" style="color:' + t.accent + '">' + escapeHtml(invObj.session1Title || 'Sesi 1') + '</div><div class="font-serif font-bold text-base">' + escapeHtml(invObj.eventDateText || '') + '</div><div class="text-xs" style="color:' + t.muted + '">' + escapeHtml(invObj.session1Time || 'Menyesuaikan') + '</div></div>' +
+              '<div class="p-5 rounded-3xl border space-y-1" style="background:' + t.cardBg + ';border-color:' + t.border + '"><div class="text-[10px] uppercase tracking-[0.2em] font-bold" style="color:' + t.accent + '">' + escapeHtml(invObj.session2Title || 'Sesi 2') + '</div><div class="font-serif font-bold text-base">' + escapeHtml(invObj.eventDateText || '') + '</div><div class="text-xs" style="color:' + t.muted + '">' + escapeHtml(invObj.session2Time || 'Menyesuaikan') + '</div></div>' +
+            '</div>' +
+            ((invObj.venueName || invObj.venueAddress)
+              ? '<div class="p-6 rounded-3xl border space-y-2.5" style="background:' + t.cardBg + ';border-color:' + t.border + '"><div class="text-[10px] uppercase tracking-[0.2em] font-bold" style="color:' + t.accent + '">Lokasi Acara</div><div class="font-serif text-xl font-bold">' + escapeHtml(invObj.venueName || '') + '</div><p class="text-xs leading-relaxed" style="color:' + t.muted + '">' + escapeHtml(invObj.venueAddress || '') + '</p>' + (invObj.mapsUrl ? '<a href="' + escapeHtml(invObj.mapsUrl) + '" target="_blank" rel="noopener" class="inline-flex h-10 px-5 rounded-xl items-center justify-center text-xs font-bold shadow mt-1" style="background:' + btnBg + ';color:' + btnFg + '">Buka Google Maps ↗</a>' : '') + '</div>'
+              : '') +
+            ((invObj.giftBank && invObj.giftAccount)
+              ? '<div class="p-6 rounded-3xl border space-y-2" style="background:' + t.cardBg + ';border-color:' + t.border + '"><div class="text-[10px] uppercase tracking-[0.2em] font-bold" style="color:' + t.accent + '">Amplop Digital</div><div class="text-xs font-semibold">' + escapeHtml(invObj.giftBank) + ' — a.n. ' + escapeHtml(invObj.giftHolder || '') + '</div><div class="font-mono text-xl font-bold tracking-wider">' + escapeHtml(invObj.giftAccount) + '</div><button type="button" data-copy-gift="' + escapeHtml(invObj.giftAccount) + '" class="h-9 px-4 rounded-xl text-xs font-bold" style="background:' + btnBg + ';color:' + btnFg + '">Salin No. Rekening</button></div>'
+              : '') +
+            '<div class="pt-8 pb-16 space-y-2 opacity-75"><div class="text-lg" style="color:' + t.accent + '">' + t.motif + '</div><div class="font-serif text-lg font-bold">Terima Kasih</div><div class="text-[10px] uppercase tracking-[0.22em]">Lim Lumina Studio</div></div>' +
+          '</section>';
+        content.querySelectorAll('[data-copy-gift]').forEach((b) => {
+          b.addEventListener('click', () => copyToClipboard(b.dataset.copyGift));
+        });
+        overlay.scrollTop = 0;
+        overlay.classList.remove('hidden');
+      }
+
+      function refreshInvitationShareUrl() {
+        const obj = state.previewInvitationObj;
+        if (!obj) return;
+        const guest = ($('#invShareGuestInput') ? $('#invShareGuestInput').value : '').trim();
+        const base = getCanonicalShareBaseUrl();
+        const hash = '#inv=' + encodeURIComponent(obj.id) + (guest ? '&to=' + encodeURIComponent(guest) : '');
+        if ($('#invShareUrlOutput')) $('#invShareUrlOutput').value = base + hash;
+      }
+
+      function openInvitationShareModal(invObj) {
+        state.previewInvitationObj = invObj;
+        if ($('#invShareSubtitle')) $('#invShareSubtitle').textContent = (invObj.title || 'Undangan') + ' — ' + (invObj.coupleNames || '');
+        if ($('#invShareGuestInput')) $('#invShareGuestInput').value = '';
+        refreshInvitationShareUrl();
+        if ($('#invitationShareModal')) $('#invitationShareModal').classList.remove('hidden');
+      }
+
+      async function openIncomingInvitation(invId, guestName) {
+        let inv = isEmbeddedInHost() ? await requestCloudInvitation(invId) : null;
+        if (!inv) inv = await idbGet('invitations', invId);
+        if (inv) {
+          openInvitationFullPreview(inv, guestName);
+        } else {
+          showToast('Undangan tidak ditemukan atau belum disimpan ke Cloud.', 'error');
+        }
+      }
+
+      async function renderSavedInvitations() {
+        const wrap = $('#savedInvitationsWrap');
+        const grid = $('#savedInvitationsGrid');
+        const countEl = $('#savedInvitationsCount');
+        if (!wrap || !grid) return;
+        const localInvs = await idbGetAll('invitations');
+        const cloudInvs = (state.cloud && Array.isArray(state.cloud.invitations)) ? state.cloud.invitations : [];
+        const map = new Map();
+        cloudInvs.forEach((x) => { if (x && x.id) map.set(x.id, x); });
+        localInvs.forEach((x) => { if (x && x.id) map.set(x.id, x); });
+        const list = Array.from(map.values()).sort((a, b) => (Number(b.updatedAtMs || b.updatedAt) || 0) - (Number(a.updatedAtMs || a.updatedAt) || 0));
+        if (!list.length) { wrap.classList.add('hidden'); return; }
+        wrap.classList.remove('hidden');
+        if (countEl) countEl.textContent = list.length + ' undangan';
+        grid.innerHTML = list.map((inv) => {
+          const t = getInvTemplate(inv.templateId);
+          return '<article class="rounded-2xl bg-white border p-3.5 shadow-sm flex flex-col gap-2" style="border-color:' + t.border + '">' +
+            '<div class="flex items-center gap-2.5">' +
+              '<div class="w-10 h-10 rounded-xl flex items-center justify-center text-base shrink-0 overflow-hidden" style="background:' + t.bg + ';color:' + t.accent + '">' +
+                (inv.coverDataUrl ? '<img src="' + inv.coverDataUrl + '" alt="" class="w-full h-full object-cover" />' : t.motif) +
+              '</div>' +
+              '<div class="min-w-0">' +
+                '<div class="font-serif text-sm font-bold truncate">' + escapeHtml(inv.coupleNames || inv.title) + '</div>' +
+                '<div class="text-[10px] text-studio-muted truncate">' + escapeHtml(inv.category || 'Acara') + (inv.eventDateText ? ' • ' + escapeHtml(inv.eventDateText) : '') + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="grid grid-cols-3 gap-1.5 pt-1">' +
+              '<button data-inv-preview="' + escapeHtml(inv.id) + '" type="button" class="h-8 rounded-lg bg-studio-ink text-white text-[11px] font-semibold">Lihat</button>' +
+              '<button data-inv-edit="' + escapeHtml(inv.id) + '" type="button" class="h-8 rounded-lg bg-studio-soft text-studio-ink text-[11px] font-semibold">Edit</button>' +
+              '<button data-inv-share="' + escapeHtml(inv.id) + '" type="button" class="h-8 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">Kirim</button>' +
+            '</div>' +
+          '</article>';
+        }).join('');
+        grid.querySelectorAll('[data-inv-preview]').forEach((b) => {
+          b.addEventListener('click', () => openInvitationFullPreview(map.get(b.dataset.invPreview), ''));
+        });
+        grid.querySelectorAll('[data-inv-edit]').forEach((b) => {
+          b.addEventListener('click', () => openInvitationEditor(map.get(b.dataset.invEdit), null));
+        });
+        grid.querySelectorAll('[data-inv-share]').forEach((b) => {
+          b.addEventListener('click', () => openInvitationShareModal(map.get(b.dataset.invShare)));
+        });
+      }
+
       function bindHostDriveBridge() {
         if (!isEmbeddedInHost()) return;
         window.addEventListener('message', async (ev) => {
@@ -5960,6 +6744,11 @@
             });
             updateGdriveUi();
             if (state.view === 'search') renderSearchView();
+          } else if (data.type === 'LUMINA_CLOUD_INVITATIONS' && Array.isArray(data.invitations)) {
+            state.cloud = Object.assign({}, state.cloud, {
+              invitations: data.invitations
+            });
+            if (state.view === 'search') void renderSavedInvitations();
           } else if (data.type === 'LUMINA_CLOUD_SAVE_RESULT') {
             const cb = data.albumId ? pendingCloudSaves.get(data.albumId) : null;
             if (cb) {
@@ -5971,6 +6760,12 @@
             } else if (data.error) {
               showToast('Gagal sinkron ke Cloud: ' + data.error, 'error');
             }
+          } else if (data.type === 'LUMINA_CLOUD_INVITATION_SAVE_RESULT') {
+            const cb = data.invitationId ? pendingInvSaves.get(data.invitationId) : null;
+            if (cb) { pendingInvSaves.delete(data.invitationId); cb(data); }
+          } else if (data.type === 'LUMINA_CLOUD_INVITATION_RESULT') {
+            const cb = data.requestId ? pendingInvLoads.get(data.requestId) : null;
+            if (cb) { pendingInvLoads.delete(data.requestId); cb(data.ok ? data.invitation : null); }
           } else if (data.type === 'LUMINA_CLOUD_FULL_ALBUM_RESULT') {
             const cb = data.requestId ? pendingCloudLoads.get(data.requestId) : null;
             if (cb) {
@@ -6001,8 +6796,10 @@
         await openStorageDb();
         await refreshPendingDriveCount();
         await checkDraftOnStartup();
+        renderHomeTemplatePanels();
+        await renderSavedInvitations();
         await checkIncomingDeepLink();
-        switchView('search');
+        if (state.view !== 'preview') switchView('search');
       }
 
       if (document.readyState === 'loading') {

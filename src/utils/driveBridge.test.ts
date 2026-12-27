@@ -47,6 +47,28 @@ test('isIframeToParentMessage accepts only recognized bridge signals', () => {
     true
   );
   assert.equal(isIframeToParentMessage({ type: 'LUMINA_CLOUD_SAVE_ALBUM', payload: {} }), false);
+  assert.equal(
+    isIframeToParentMessage({ type: 'LUMINA_CLOUD_SAVE_INVITATION', payload: { id: 'inv_123' } }),
+    true
+  );
+  assert.equal(isIframeToParentMessage({ type: 'LUMINA_CLOUD_SAVE_INVITATION', payload: {} }), false);
+  assert.equal(
+    isIframeToParentMessage({
+      type: 'LUMINA_CLOUD_REQUEST_INVITATION',
+      requestId: 'req_1',
+      invitationId: 'inv_123',
+    }),
+    true
+  );
+  assert.equal(
+    isIframeToParentMessage({ type: 'LUMINA_CLOUD_REQUEST_INVITATION', requestId: 'req_1' }),
+    false
+  );
+  assert.equal(
+    isIframeToParentMessage({ type: 'LUMINA_CLOUD_DELETE_INVITATION', invitationId: 'inv_123' }),
+    true
+  );
+  assert.equal(isIframeToParentMessage({ type: 'LUMINA_CLOUD_DELETE_INVITATION' }), false);
   assert.equal(isIframeToParentMessage({ type: 'UNKNOWN' }), false);
   assert.equal(isIframeToParentMessage(undefined), false);
 });
