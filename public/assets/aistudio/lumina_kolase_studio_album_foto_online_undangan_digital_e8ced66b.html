@@ -752,6 +752,12 @@
         <p id="splashMetaLine" class="text-[11px] font-mono text-studio-muted"></p>
       </div>
 
+      <!-- Status / Error jika album belum ada di Cloud -->
+      <div id="splashErrorBox" class="hidden p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs leading-relaxed text-left space-y-1">
+        <div class="font-bold">Album belum bisa dibuka</div>
+        <p id="splashErrorText">Tautan tidak ditemukan atau album belum tersimpan di Database Cloud.</p>
+      </div>
+
       <!-- Form PIN jika terkunci -->
       <div id="splashPinBox" class="hidden space-y-2 text-left bg-white/80 rounded-2xl p-3 border border-studio-line">
         <label class="block text-[11px] font-semibold text-studio-muted">Album ini dilindungi PIN Klien:</label>
@@ -1048,6 +1054,14 @@
           <p id="shareAlbumSubtitle" class="text-xs text-studio-muted">Bagikan tautan album lengkap beserta thumbnail sampul untuk WhatsApp.</p>
         </div>
         <button data-close-modal="shareModal" type="button" class="w-9 h-9 rounded-xl bg-studio-bg hover:bg-studio-line font-bold">✕</button>
+      </div>
+
+      <!-- Status Sinkronisasi Cloud Album -->
+      <div id="shareCloudStatusBox" class="hidden p-3 rounded-2xl border text-xs leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div id="shareCloudStatusText" class="space-y-0.5"></div>
+        <button id="btnShareUploadCloud" type="button" class="hidden h-9 px-3.5 rounded-xl bg-studio-ink hover:bg-black text-amber-100 text-[11px] font-semibold whitespace-nowrap shrink-0 transition">
+          ↑ Unggah ke Cloud
+        </button>
       </div>
 
       <!-- Pratinjau Thumbnail Kartu Link WhatsApp -->
@@ -4405,10 +4419,18 @@
           }
 
           const tpl = TEMPLATES.find((t) => t.id === a.templateId) || TEMPLATES[0];
+          const inCentralCloud = Boolean(
+            a.cloudSynced ||
+            (state.cloud && Array.isArray(state.cloud.albums) && state.cloud.albums.some((ca) => ca && ca.id === a.id))
+          );
           const syncedOk = Boolean(a.driveSyncedAt && !a.drivePendingSync && (a.driveFileId || a.driveProjectFileId));
-          const syncBadge = syncedOk
-            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">Drive ✓</span>'
-            : (a.drivePendingSync ? '<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold">Tertunda</span>' : '');
+          const syncBadge = inCentralCloud
+            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">Cloud ✓</span>'
+            : (syncedOk
+              ? '<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">Drive ✓</span>'
+              : (isEmbeddedInHost()
+                ? '<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold">Lokal Saja</span>'
+                : (a.drivePendingSync ? '<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold">Tertunda</span>' : '')));
           return '<article class="bg-white border border-studio-line rounded-3xl overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">' +
             '<div class="relative aspect-[16/10] bg-studio-soft overflow-hidden flex items-center justify-center">' +
               (a.coverThumb
@@ -4435,7 +4457,7 @@
                 '<button data-edit-album="' + escapeHtml(a.id) + '" type="button" class="h-9 rounded-xl bg-studio-soft hover:bg-studio-line text-[11px] font-semibold">Edit</button>' +
                 '<button data-pdf-album="' + escapeHtml(a.id) + '" type="button" title="Lihat / Buat PDF" class="h-9 rounded-xl bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold">PDF</button>' +
                 '<button data-share-album="' + escapeHtml(a.id) + '" type="button" class="col-span-2 h-8 rounded-xl bg-white border border-studio-line hover:border-studio-accent text-[11px] font-semibold">Bagikan</button>' +
-                '<button data-upload-drive="' + escapeHtml(a.id) + '" type="button" class="h-8 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 text-[10px] font-semibold">↑ Drive</button>' +
+                '<button data-upload-drive="' + escapeHtml(a.id) + '" type="button" class="h-8 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 text-[10px] font-semibold">' + (isEmbeddedInHost() ? '↑ Cloud' : '↑ Drive') + '</button>' +
                 '<button data-del-album="' + escapeHtml(a.id) + '" type="button" class="h-8 rounded-xl bg-red-50 text-red-700 hover:bg-red-100 text-[11px] font-semibold">✕</button>' +
               '</div>' +
             '</div>' +
@@ -4509,7 +4531,17 @@
               customAudio: cloudAudio
             });
             if (syncRes.ok) {
-              showToast('Album tersinkronisasi (' + cloudPhotos.length + ' foto' + (syncRes.savedAudio ? ' & lagu pilihan' : '') + ')!', 'success');
+              full.meta.cloudSynced = true;
+              full.meta.cloudPhotoCount = Number(syncRes.savedPhotoCount) || cloudPhotos.length;
+              full.meta.cloudSyncedAt = Date.now();
+              await updateAlbumMetaOnly(full.meta);
+              if (state.currentMeta.id === full.meta.id) {
+                state.currentMeta.cloudSynced = true;
+                state.currentMeta.cloudPhotoCount = full.meta.cloudPhotoCount;
+                state.currentMeta.cloudSyncedAt = full.meta.cloudSyncedAt;
+              }
+              showToast('Album tersimpan di Cloud (' + full.meta.cloudPhotoCount + ' foto' + (syncRes.savedAudio ? ' & lagu pilihan' : '') + ') — link siap dibuka klien!', 'success');
+              renderSearchView();
             } else {
               showToast('Gagal sinkron ke Cloud: ' + (syncRes.error || 'Kesalahan jaringan'), 'error');
             }
@@ -4899,9 +4931,15 @@
                 customAudio: cloudAudio
               });
               if (syncRes.ok) {
-                uploadedItems.push(cloudPhotos.length + ' foto Cloud' + (syncRes.savedAudio ? ' + lagu' : ''));
+                meta.cloudSynced = true;
+                meta.cloudPhotoCount = Number(syncRes.savedPhotoCount) || cloudPhotos.length;
+                meta.cloudSyncedAt = Date.now();
+                await safeUpdateAlbumMeta(meta);
+                uploadedItems.push('Database Cloud: ' + meta.cloudPhotoCount + ' foto' + (syncRes.savedAudio ? ' + lagu' : ''));
               } else {
-                driveWarningMsg = 'Album tersimpan lokal, namun sinkron Cloud gagal: ' + escapeHtml(syncRes.error || 'Periksa koneksi atau verifikasi email.');
+                meta.cloudSynced = false;
+                await safeUpdateAlbumMeta(meta);
+                driveWarningMsg = 'Album baru tersimpan di perangkat Anda (orang lain belum bisa membuka link). Gagal unggah ke Cloud: ' + escapeHtml(syncRes.error || 'Periksa koneksi atau verifikasi email.');
               }
             }
           }
@@ -5028,12 +5066,12 @@
           setSaveProgress(100, 'Selesai!');
           if (driveWarningMsg) {
             showSaveNoticeBox('<strong>Tersimpan Lokal (' + escapeHtml(code) + ')</strong><br>' + driveWarningMsg, false);
-            showToast('Album ' + code + ' tersimpan lokal!', 'success');
+            showToast('Album ' + code + ' hanya tersimpan lokal — belum masuk Cloud.', 'error');
           } else {
             const msgOk = 'Album <strong>' + escapeHtml(code) + '</strong> berhasil disimpan' +
-              (uploadedItems.length ? ' &amp; diunggah ke Google Drive (' + escapeHtml(uploadedItems.join(', ')) + ')!' : '!');
+              (uploadedItems.length ? ' (' + escapeHtml(uploadedItems.join(', ')) + ')!' : '!');
             showSaveNoticeBox(msgOk, true);
-            showToast('Album ' + code + (uploadedItems.length ? ' tersimpan & terunggah ke Drive!' : ' tersimpan!'), 'success');
+            showToast('Album ' + code + (uploadedItems.length ? ' tersimpan di perangkat & Cloud!' : ' tersimpan!'), 'success');
             setTimeout(() => { if ($('#saveModal')) $('#saveModal').classList.add('hidden'); }, 900);
           }
 
@@ -5205,7 +5243,7 @@
           d: state.slideshow.intervalSec
         };
         const hash = state.currentMeta.id
-          ? ('#album=' + encodeURIComponent(code) + '&lk=' + encodeBase64Url(JSON.stringify(payload)))
+          ? ('#album=' + encodeURIComponent(code) + '&id=' + encodeURIComponent(state.currentMeta.id) + '&lk=' + encodeBase64Url(JSON.stringify(payload)))
           : ('#lk=' + encodeBase64Url(JSON.stringify(payload)));
 
         if (customHost) {
@@ -5243,6 +5281,98 @@
         }
       }
 
+      function isCurrentAlbumSyncedToCloud() {
+        const id = state.currentMeta && state.currentMeta.id ? String(state.currentMeta.id) : '';
+        if (!id) return false;
+        if (state.currentMeta.cloudSynced) return true;
+        return Boolean(
+          state.cloud &&
+          Array.isArray(state.cloud.albums) &&
+          state.cloud.albums.some((a) => a && a.id === id)
+        );
+      }
+
+      function updateShareCloudStatusBanner() {
+        const box = $('#shareCloudStatusBox');
+        const txt = $('#shareCloudStatusText');
+        const btn = $('#btnShareUploadCloud');
+        if (!box || !txt || !btn) return;
+        if (!isEmbeddedInHost()) {
+          box.classList.add('hidden');
+          return;
+        }
+        const synced = isCurrentAlbumSyncedToCloud();
+        box.classList.remove('hidden');
+        if (synced) {
+          box.className = 'p-3 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-950 text-xs leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-2.5';
+          const cnt = state.currentMeta.cloudPhotoCount || state.photos.filter(Boolean).length;
+          txt.innerHTML = '<strong>Siap Dibuka Klien ✓</strong> — Album tersimpan di Database Cloud (' + cnt + ' foto' + (state.audio.customBlob ? ' + lagu' : '') + '). Orang lain bisa langsung membuka tautan ini.';
+          btn.classList.add('hidden');
+        } else {
+          box.className = 'p-3 rounded-2xl border border-amber-300 bg-amber-50 text-amber-950 text-xs leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-2.5';
+          txt.innerHTML = '<strong>Belum Tersimpan di Cloud!</strong> Album ini baru ada di perangkat Anda. Orang lain belum bisa melihatnya sampai diunggah ke Cloud.';
+          btn.classList.remove('hidden');
+          btn.disabled = false;
+          btn.textContent = '↑ Unggah ke Cloud';
+        }
+      }
+
+      async function syncCurrentAlbumToCloudFromShare() {
+        const btn = $('#btnShareUploadCloud');
+        if (!isEmbeddedInHost()) {
+          showToast('Buka dari aplikasi utama untuk mengunggah ke Cloud.', 'error');
+          return;
+        }
+        if (!state.currentMeta.id) {
+          if ($('#shareModal')) $('#shareModal').classList.add('hidden');
+          openSaveModal();
+          return;
+        }
+        if (btn) { btn.disabled = true; btn.textContent = 'Mengunggah...'; }
+        showToast('Mengompres & mengunggah foto + lagu ke Cloud...', 'info');
+        const cloudPhotos = await preparePhotosForCloudSync(state.photos);
+        const cloudAudio = state.audio.customBlob
+          ? await prepareCustomAudioForCloudSync(state.audio.customBlob, state.audio.customName || 'Lagu Pilihan')
+          : null;
+        if (cloudAudio && cloudAudio.tooLarge) {
+          showToast('Ukuran lagu terlalu besar untuk Cloud (maks ~9,5 MB).', 'error');
+          if (btn) { btn.disabled = false; btn.textContent = '↑ Unggah ke Cloud'; }
+          return;
+        }
+        const syncRes = await saveAlbumToCloudAndWait({
+          id: state.currentMeta.id,
+          code: state.currentMeta.code || generateAlbumCode(),
+          clientName: state.currentMeta.clientName || 'Klien Studio',
+          title: state.currentMeta.title || 'Album Kolase',
+          category: state.currentMeta.category || 'Wedding',
+          eventDate: state.currentMeta.eventDate || '',
+          templateId: state.activeTemplateId,
+          orientation: state.orientation,
+          globalFitMode: state.globalFitMode,
+          backdropStyle: state.backdropStyle,
+          trackId: state.audio.trackId,
+          slideIntervalSec: state.currentMeta.slideIntervalSec || state.slideshow.intervalSec,
+          photoCount: cloudPhotos.length,
+          pageTexts: state.pageTexts || createDefaultPageTexts(),
+          pinHash: state.currentMeta.pinHash || '',
+          isShared: true,
+          photos: cloudPhotos,
+          customAudio: cloudAudio
+        });
+        if (syncRes.ok) {
+          state.currentMeta.cloudSynced = true;
+          state.currentMeta.cloudPhotoCount = Number(syncRes.savedPhotoCount) || cloudPhotos.length;
+          state.currentMeta.cloudSyncedAt = Date.now();
+          await safeUpdateAlbumMeta(state.currentMeta);
+          updateShareCloudStatusBanner();
+          if (state.view === 'search') renderSearchView();
+          showToast('Berhasil diunggah ke Cloud (' + state.currentMeta.cloudPhotoCount + ' foto)! Link siap dikirim ke klien.', 'success');
+        } else {
+          if (btn) { btn.disabled = false; btn.textContent = '↑ Coba Unggah Lagi'; }
+          showToast('Gagal mengunggah ke Cloud: ' + (syncRes.error || 'Periksa koneksi atau verifikasi email.'), 'error');
+        }
+      }
+
       let currentShareThumbDataUrl = '';
       async function refreshShareModal() {
         const built = buildShareLink();
@@ -5250,6 +5380,7 @@
         if ($('#shareCodePill')) $('#shareCodePill').textContent = state.currentMeta.code ? ('Kode: ' + state.currentMeta.code) : 'Belum disimpan';
         if ($('#shareLinkTypeLabel')) $('#shareLinkTypeLabel').textContent = built.isRealHost ? 'Tautan Siap Kirim ke Klien' : 'Tautan Sementara (Lokal/Preview)';
         if ($('#shareEnvWarning')) $('#shareEnvWarning').classList.toggle('hidden', built.isRealHost);
+        updateShareCloudStatusBanner();
 
         // Update WhatsApp link preview thumbnail card
         const albumTitle = state.currentMeta.title || 'Album Foto Online';
@@ -5486,19 +5617,49 @@
       /* -------------------------------------------------------
        * 18. DEEP LINK UNDANGAN (#album=... / #lk=...)
        * ------------------------------------------------------- */
+      function showSplashLoadingState(titleText, subtitleText) {
+        const splash = $('#invitationSplash');
+        if (!splash) return;
+        if ($('#splashAlbumTitle')) $('#splashAlbumTitle').textContent = titleText || 'Lim Lumina Studio';
+        if ($('#splashClientName')) $('#splashClientName').textContent = subtitleText || 'Mengunduh album & foto dari Cloud...';
+        if ($('#splashMetaLine')) $('#splashMetaLine').textContent = '';
+        if ($('#splashErrorBox')) $('#splashErrorBox').classList.add('hidden');
+        if ($('#splashPinBox')) $('#splashPinBox').classList.add('hidden');
+        if ($('#btnOpenInvitation')) {
+          $('#btnOpenInvitation').classList.remove('hidden');
+          $('#btnOpenInvitation').disabled = true;
+          $('#btnOpenInvitation').textContent = 'Memuat album...';
+        }
+        splash.classList.remove('hidden');
+      }
+
+      function showSplashErrorState(titleText, errorMsg) {
+        const splash = $('#invitationSplash');
+        if (!splash) return;
+        if ($('#splashAlbumTitle')) $('#splashAlbumTitle').textContent = titleText || 'Lim Lumina Studio';
+        if ($('#splashClientName')) $('#splashClientName').textContent = 'Album belum tersedia di Cloud';
+        if ($('#splashMetaLine')) $('#splashMetaLine').textContent = '';
+        if ($('#splashErrorBox')) $('#splashErrorBox').classList.remove('hidden');
+        if ($('#splashErrorText')) $('#splashErrorText').textContent = errorMsg;
+        if ($('#splashPinBox')) $('#splashPinBox').classList.add('hidden');
+        if ($('#btnOpenInvitation')) $('#btnOpenInvitation').classList.add('hidden');
+        splash.classList.remove('hidden');
+      }
+
       async function checkIncomingDeepLink() {
         const rawHash = window.location.hash || '';
-        if (!rawHash || rawHash.length < 4) return;
+        if (!rawHash || rawHash.length < 4) return false;
         const params = new URLSearchParams(rawHash.slice(1));
         const invId = params.get('inv');
         if (invId) {
           const guest = params.get('to') || '';
           await openIncomingInvitation(invId, guest);
-          return;
+          return true;
         }
         const albumCode = params.get('album');
+        const directId = params.get('id') || '';
         const lkRaw = params.get('lk');
-        if (!albumCode && !lkRaw) return;
+        if (!albumCode && !directId && !lkRaw) return false;
 
         state.guestName = '';
         let parsed = null;
@@ -5508,46 +5669,51 @@
             parsed = JSON.parse(decodeURIComponent(escape(atob(b64))));
           } catch (e) {}
         }
-        const targetCloudId = (parsed && parsed.id) ? String(parsed.id) : '';
+        const targetCloudId = directId || ((parsed && parsed.id) ? String(parsed.id) : '');
         const targetCode = albumCode || (parsed && parsed.c) || '';
+        const fallbackTitle = (parsed && parsed.t) ? String(parsed.t) : 'Album Foto Online';
+        const fallbackClient = (parsed && parsed.n) ? String(parsed.n) : '';
+
+        showSplashLoadingState(fallbackTitle, 'Mengunduh foto & musik album dari Cloud...');
 
         // 1. Always fetch the real album (photos + custom audio + captions) from Cloud when embedded
         if (isEmbeddedInHost() && (targetCloudId || targetCode)) {
           const cloudFull = await requestCloudFullAlbum(targetCloudId, targetCode);
           if (cloudFull) {
-            if (parsed && parsed.g) state.guestName = parsed.g;
-            if (guest) state.guestName = guest;
             applyCloudAlbumToEditor(cloudFull, 'preview', false);
             updateSlideshowUi();
             openInvitationSplash();
-            return;
+            return true;
           }
         }
 
         // 2. Fallback to local IndexedDB on the creator's own device
-        let full = targetCode ? await loadFullAlbumByIdOrCode(targetCode) : null;
+        const localKey = targetCloudId || targetCode;
+        const full = localKey ? await loadFullAlbumByIdOrCode(localKey) : null;
         if (full) {
           applyLoadedAlbum(full, false);
-        } else if (parsed && parsed.t) {
-          state.currentMeta.id = targetCloudId;
-          state.currentMeta.title = parsed.t;
-          state.currentMeta.clientName = parsed.n || '';
-          state.currentMeta.code = parsed.c || '';
-          state.activeTemplateId = TEMPLATES.some((t) => t.id === parsed.tpl) ? parsed.tpl : TEMPLATES[0].id;
-          state.orientation = parsed.o === 'landscape' ? 'landscape' : 'portrait';
-          state.audio.trackId = parsed.tr || 'ivory-waltz';
-          setCustomAudioBlob(null, '');
-          if (parsed.d) state.slideshow.intervalSec = normalizeSlideInterval(parsed.d);
-          if (parsed.g) state.guestName = parsed.g;
-          if (!state.photos.some(Boolean)) state.photos = generate60DemoSet();
+          updateSlideshowUi();
+          openInvitationSplash();
+          return true;
         }
-        updateSlideshowUi();
-        openInvitationSplash();
+
+        // 3. Do NOT substitute fake demo photos — show a clear honest error message
+        showSplashErrorState(
+          fallbackTitle + (fallbackClient ? ' — ' + fallbackClient : ''),
+          'Album dengan kode "' + (targetCode || targetCloudId || '-') + '" belum tersimpan di Database Cloud atau tautan sudah tidak valid. Minta pemilik album untuk membuka aplikasi, menekan Simpan, lalu memastikan status album sudah "Cloud ✓".'
+        );
+        return true;
       }
 
       function openInvitationSplash() {
         const splash = $('#invitationSplash');
         if (!splash) return;
+        if ($('#splashErrorBox')) $('#splashErrorBox').classList.add('hidden');
+        if ($('#btnOpenInvitation')) {
+          $('#btnOpenInvitation').classList.remove('hidden');
+          $('#btnOpenInvitation').disabled = false;
+          $('#btnOpenInvitation').textContent = 'Buka Album & Putar Musik ♪';
+        }
         if ($('#splashAlbumTitle')) $('#splashAlbumTitle').textContent = state.currentMeta.title || 'Cerita Indah Kita';
         if ($('#splashClientName')) $('#splashClientName').textContent = state.currentMeta.clientName || '';
         if ($('#splashMetaLine')) {
@@ -5995,6 +6161,7 @@
           void refreshShareModal();
         });
         on('#btnCopyShareUrl', 'click', () => copyToClipboard($('#shareUrlOutput') ? $('#shareUrlOutput').value : ''));
+        on('#btnShareUploadCloud', 'click', syncCurrentAlbumToCloudFromShare);
         on('#btnDownloadQr', 'click', () => {
           const canvas = document.querySelector('#shareQrBox canvas');
           if (canvas) {
@@ -6743,6 +6910,9 @@
               albumCount: data.albums.length
             });
             updateGdriveUi();
+            if ($('#shareModal') && !$('#shareModal').classList.contains('hidden')) {
+              updateShareCloudStatusBanner();
+            }
             if (state.view === 'search') renderSearchView();
           } else if (data.type === 'LUMINA_CLOUD_INVITATIONS' && Array.isArray(data.invitations)) {
             state.cloud = Object.assign({}, state.cloud, {
@@ -6798,8 +6968,8 @@
         await checkDraftOnStartup();
         renderHomeTemplatePanels();
         await renderSavedInvitations();
-        await checkIncomingDeepLink();
-        if (state.view !== 'preview') switchView('search');
+        const handledDeepLink = await checkIncomingDeepLink();
+        if (!handledDeepLink && state.view !== 'preview') switchView('search');
       }
 
       if (document.readyState === 'loading') {

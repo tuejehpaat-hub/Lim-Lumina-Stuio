@@ -330,7 +330,12 @@ export async function saveCentralAlbum(
 
   const path = `albums/${raw.id}`;
   const ref = doc(db, 'albums', raw.id);
-  const existingSnap = await getDoc(ref);
+  let existingSnap;
+  try {
+    existingSnap = await getDoc(ref);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
   const existingData = existingSnap.exists() ? existingSnap.data() : null;
   const effectiveOwnerId = existingData?.ownerId ? String(existingData.ownerId) : user.uid;
 
@@ -584,7 +589,12 @@ export async function saveCentralInvitation(
   }
   const path = `invitations/${raw.id}`;
   const ref = doc(db, 'invitations', raw.id);
-  const existingSnap = await getDoc(ref);
+  let existingSnap;
+  try {
+    existingSnap = await getDoc(ref);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
   const existingData = existingSnap.exists() ? existingSnap.data() : null;
   const effectiveOwnerId = existingData?.ownerId ? String(existingData.ownerId) : user.uid;
   const ownerName = user.displayName || (user.email ? user.email.split('@')[0] : 'Studio');
