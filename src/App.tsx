@@ -349,7 +349,7 @@ export default function App() {
 
   if (isCheckingAuth) {
     return (
-      <main className="w-screen h-screen bg-[#F8F5F0] text-[#1F1B18] flex items-center justify-center p-6">
+      <main className="w-full min-h-[100dvh] bg-[#F8F5F0] text-[#1F1B18] flex items-center justify-center p-6">
         <div className="flex flex-col items-center gap-3 text-center">
           <div className="w-14 h-14 rounded-2xl bg-white border border-[#E6DED3] flex items-center justify-center p-1.5 shadow-md">
             <img
@@ -390,13 +390,13 @@ export default function App() {
   }
 
   return (
-    <main className="w-screen h-screen overflow-hidden bg-[#F8F5F0] relative">
+    <main className="studio-iframe-wrap w-full h-[100dvh] overflow-hidden bg-[#F8F5F0] relative">
       <iframe
         ref={iframeRef}
         src={iframeSrc}
         onLoad={() => syncStatusToIframe(cloudUser, cloudAlbums)}
         title="Lim Lumina Studio — Studio Album Foto Online & Undangan Digital"
-        className="w-full h-full border-0 block"
+        className="w-full h-full border-0 block touch-auto"
         allow="autoplay; clipboard-write; fullscreen"
       />
 

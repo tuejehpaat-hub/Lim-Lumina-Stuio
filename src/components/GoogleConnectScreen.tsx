@@ -44,7 +44,7 @@ export function GoogleConnectScreen({
   };
 
   return (
-    <main className="min-h-screen lg:h-screen lg:overflow-hidden w-full bg-[#F8F5F0] text-[#1F1B18] grid grid-cols-1 lg:grid-cols-12">
+    <main className="min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden w-full bg-[#F8F5F0] text-[#1F1B18] grid grid-cols-1 lg:grid-cols-12">
       {/* Editorial Photo Panel */}
       <section className="relative h-44 sm:h-56 lg:h-full lg:col-span-6 overflow-hidden bg-[#1F1B18]">
         <img
@@ -85,7 +85,7 @@ export function GoogleConnectScreen({
       </section>
 
       {/* Login Form Panel */}
-      <section className="lg:col-span-6 lg:overflow-y-auto flex items-center justify-center p-4 sm:p-7 lg:p-10">
+      <section className="lg:col-span-6 lg:overflow-y-auto flex items-start lg:items-center justify-center p-4 pb-10 sm:p-7 lg:p-10">
         <div className="w-full max-w-md rounded-[2rem] bg-white border border-[#E6DED3] shadow-xl p-5 sm:p-8 space-y-4">
           <div className="space-y-1">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#A87C4F]">
